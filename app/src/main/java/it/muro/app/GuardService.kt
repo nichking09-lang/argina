@@ -373,7 +373,7 @@ class GuardService : AccessibilityService() {
         }
         col.addView(t(label, 32f, Ui.fg, Ui.thin()))
         val ring = RingView(ctx)
-        val rl = LinearLayout.LayoutParams(Ui.dpi(ctx, 240), Ui.dpi(240))
+        val rl = LinearLayout.LayoutParams(Ui.dpi(ctx, 240), Ui.dpi(ctx, 240))
         rl.topMargin = Ui.dpi(ctx, 26)
         col.addView(ring, rl)
         val q = t(L.t("Ti serve davvero adesso?"), 16f, Ui.fgDim, Ui.light())
