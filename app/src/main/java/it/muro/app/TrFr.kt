@@ -99,8 +99,6 @@ object TrFr {
         "Passa a Pro" to "Passe à Pro",
         "Gestisci abbonamento" to "Gérer l'abonnement",
         "Protezione attiva" to "Protection active",
-        "App" to "Applis",
-        "Blocca per ore, ritardo di avvio, sblocchi rapidi." to "Bloque pendant des heures, délai de lancement, déblocages rapides.",
         "Recupero" to "Récupération",
         "Attesa 1 min · 10 min · 1 ogni ora" to "Attente 1 min · 10 min · 1 par heure",
         "Richiedi recupero" to "Demander la récupération",
@@ -148,6 +146,15 @@ object TrFr {
         "1 · Protezione dalla rimozione (facoltativa)" to "1 · Protection contre la désinstallation (facultative)",
         "Argina: nuovi account bloccati" to "Argina : nouveaux comptes bloqués",
         "Sblocco già usato oggi" to "Déblocage déjà utilisé aujourd'hui",
-        "Sblocca per · una sola volta al giorno" to "Débloquer pour · une seule fois par jour"
+        "Sblocca per · una sola volta al giorno" to "Débloquer pour · une seule fois par jour",
+        "Oggi" to "Aujourd'hui",
+        "Blocchi" to "Blocages",
+        "App bloccate da te" to "Apps que tu as bloquées",
+        "Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla." to "Touche une app dans la liste pour la bloquer, la retarder ou la débloquer.",
+        "Nessuna app bloccata." to "Aucune app bloquée.",
+        "giorno senza scroll" to "jour sans scroller",
+        "giorni senza scroll" to "jours sans scroller",
+        "%d chiusure oggi" to "%d fermetures aujourd'hui",
+        "circa %s risparmiati" to "environ %s gagnées"
     )
 }

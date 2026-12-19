@@ -92,6 +92,7 @@ class GuardService : AccessibilityService() {
     private fun tick() {
         ClockGuard.check(this)
         Streak.update(this)
+        Widgets.refreshIfChanged(this)
         if (!Gates.armed(this)) return
         if (!DnsVpnService.up && VpnService.prepare(this) == null) {
             DnsVpnService.start(this)

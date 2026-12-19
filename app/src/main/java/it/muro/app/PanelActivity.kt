@@ -48,6 +48,10 @@ class PanelActivity : Activity() {
     private var lastSig = ""
     private val lines = ArrayList<Pair<TextView, Gate>>()
     private val rings = ArrayList<Pair<RingView, Gate>>()
+    private lateinit var mascot: MascotView
+    private lateinit var tabBar: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var tab = 0
     private var ageOk: CheckBox? = null
     private var ageChecked = false
 
@@ -151,21 +155,24 @@ class PanelActivity : Activity() {
         val frame = android.widget.FrameLayout(this)
         frame.addView(SkyView(this), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val sv = ScrollView(this)
+        scroll = sv
         sv.isVerticalScrollBarEnabled = false
         frame.addView(sv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(22), dp(56), dp(22), dp(64))
+        col.setPadding(dp(22), dp(48), dp(22), dp(120))
         sv.addView(col)
 
-        val logo = LogoView(this)
-        logo.loopShine = true
-        col.addView(logo, LinearLayout.LayoutParams(dp(104), dp(76)))
-        logo.play(2000L)
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        mascot = MascotView(this)
+        head.addView(mascot, LinearLayout.LayoutParams(dp(124), dp(124)))
         val big = text("Argina", 42f, Color.WHITE)
         big.setTypeface(Ui.thin())
-        big.setPadding(0, dp(8), 0, 0)
-        col.addView(big)
+        big.setPadding(dp(6), 0, 0, 0)
+        head.addView(big)
+        col.addView(head)
 
         tvMsg = text("", 19f, Color.WHITE)
         tvMsg.setPadding(dp(24), dp(26), dp(30), dp(28))
@@ -181,7 +188,46 @@ class PanelActivity : Activity() {
         dyn.layoutParams = lp(0)
         col.addView(dyn)
 
+        tabBar = LinearLayout(this)
+        tabBar.orientation = LinearLayout.HORIZONTAL
+        tabBar.gravity = Gravity.CENTER
+        tabBar.setPadding(dp(8), dp(8), dp(8), dp(8))
+        val tbg = GradientDrawable()
+        tbg.cornerRadius = dp(30).toFloat()
+        tbg.setColor(Color.parseColor("#F2FFFFFF"))
+        tabBar.background = tbg
+        tabBar.elevation = dp(10).toFloat()
+        val tlp = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(66), Gravity.BOTTOM)
+        tlp.setMargins(dp(16), 0, dp(16), dp(18))
+        frame.addView(tabBar, tlp)
+        tabBar.visibility = View.GONE
+
         setContentView(frame)
+    }
+
+    private fun buildTabs() {
+        tabBar.removeAllViews()
+        val names = arrayOf("🏠  " + L.t("Oggi"), "🧱  " + L.t("Blocchi"), "⚙️  " + L.t("Impostazioni"))
+        for (i in names.indices) {
+            val t = text(names[i], 13f, if (i == tab) Color.WHITE else dim, true)
+            t.gravity = Gravity.CENTER
+            t.setSingleLine(true)
+            val g = GradientDrawable()
+            g.cornerRadius = dp(24).toFloat()
+            g.setColor(if (i == tab) acc else Color.TRANSPARENT)
+            t.background = g
+            t.setOnClickListener {
+                if (tab != i) {
+                    tab = i
+                    lastSig = ""
+                    refresh()
+                    scroll.scrollTo(0, 0)
+                }
+            }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            lp.setMargins(dp(3), 0, dp(3), 0)
+            tabBar.addView(t, lp)
+        }
     }
 
     override fun onResume() {
@@ -212,7 +258,7 @@ class PanelActivity : Activity() {
     }
 
     private fun refreshMessage() {
-        if (Store.b(this, "onboarded")) {
+        if (Store.b(this, "onboarded") && (!Gates.armed(this) || tab == 0)) {
             tvMsg.visibility = View.VISIBLE
             tvMsg.text = Messages.today(this)
         } else {
@@ -327,7 +373,7 @@ class PanelActivity : Activity() {
     private fun refresh() {
         Streak.update(this)
         celebrate()
-        val sig = listOf(Streak.current(this), Stats.today(this),
+        val sig = listOf(tab, Streak.current(this), Stats.today(this),
             Store.b(this, "onboarded"), Gates.armed(this), isAdmin(), VpnService.prepare(this) == null, accessOn(),
             Gates.pause.state(this), Gates.unlock.state(this), Entitlements.isPro(this), Entitlements.dayPassActive(this),
             L.lang, Modes.get(this), Morning.enabled(this)
@@ -336,6 +382,8 @@ class PanelActivity : Activity() {
             lastSig = sig
             rebuild()
         }
+        mascot.mood = Mascot.moodNow(this)
+        Widgets.refreshIfChanged(this)
         for ((tv, g) in lines) tv.text = describe(g)
         for ((r, g) in rings) updateRing(r, g)
     }
@@ -386,8 +434,19 @@ class PanelActivity : Activity() {
             buildOnboarding()
             return
         }
-        if (!Gates.armed(this)) buildSetup() else buildArmed()
-        buildSettings()
+        if (!Gates.armed(this)) {
+            tabBar.visibility = View.GONE
+            buildSetup()
+            buildSettings()
+            return
+        }
+        tabBar.visibility = View.VISIBLE
+        buildTabs()
+        when (tab) {
+            0 -> buildArmed()
+            1 -> buildBlocksTab()
+            else -> buildSettings()
+        }
     }
 
     // ---------- primo avvio ----------
@@ -577,8 +636,18 @@ class PanelActivity : Activity() {
         stp.topMargin = dp(20)
         st.layoutParams = stp
         dyn.addView(st)
+    }
 
-        val apps = card(L.t("App"), L.t("Blocca per ore, ritardo di avvio, sblocchi rapidi."), null)
+    private fun buildBlocksTab() {
+        val apps = card(L.t("App bloccate da te"), L.t("Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla."), null)
+        val locked = LauncherData.lockedList(this)
+        if (locked.isEmpty()) {
+            apps.addView(text(L.t("Nessuna app bloccata."), 14f, dim))
+        } else {
+            for (x in locked) {
+                apps.addView(text("🔒  " + x.first + "  ·  " + LauncherData.lockText(x.second), 15f, fg, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
+            }
+        }
         apps.addView(btn(L.t("Gestisci app"), primary = true) {
             startActivity(Intent(this, ManageActivity::class.java))
         })

@@ -99,8 +99,6 @@ object TrEn {
         "Passa a Pro" to "Go Pro",
         "Gestisci abbonamento" to "Manage subscription",
         "Protezione attiva" to "Protection on",
-        "App" to "Apps",
-        "Blocca per ore, ritardo di avvio, sblocchi rapidi." to "Block for hours, launch delay, quick unlocks.",
         "Recupero" to "Recovery",
         "Attesa 1 min · 10 min · 1 ogni ora" to "Wait 1 min · 10 min · once an hour",
         "Richiedi recupero" to "Request recovery",
@@ -148,6 +146,15 @@ object TrEn {
         "1 · Protezione dalla rimozione (facoltativa)" to "1 · Removal protection (optional)",
         "Argina: nuovi account bloccati" to "Argina: new accounts blocked",
         "Sblocco già usato oggi" to "Unlock already used today",
-        "Sblocca per · una sola volta al giorno" to "Unlock for · only once a day"
+        "Sblocca per · una sola volta al giorno" to "Unlock for · only once a day",
+        "Oggi" to "Today",
+        "Blocchi" to "Blocks",
+        "App bloccate da te" to "Apps you blocked",
+        "Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla." to "Tap an app in the list to block it, delay it or unlock it.",
+        "Nessuna app bloccata." to "No blocked apps.",
+        "giorno senza scroll" to "day without scrolling",
+        "giorni senza scroll" to "days without scrolling",
+        "%d chiusure oggi" to "%d closures today",
+        "circa %s risparmiati" to "about %s saved"
     )
 }

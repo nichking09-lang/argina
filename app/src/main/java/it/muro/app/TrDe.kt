@@ -99,8 +99,6 @@ object TrDe {
         "Passa a Pro" to "Auf Pro upgraden",
         "Gestisci abbonamento" to "Abo verwalten",
         "Protezione attiva" to "Schutz aktiv",
-        "App" to "Apps",
-        "Blocca per ore, ritardo di avvio, sblocchi rapidi." to "Für Stunden sperren, Startverzögerung, schnelle Entsperrungen.",
         "Recupero" to "Pause",
         "Attesa 1 min · 10 min · 1 ogni ora" to "Wartezeit 1 Min. · 10 Min. · 1 pro Stunde",
         "Richiedi recupero" to "Pause anfordern",
@@ -148,6 +146,15 @@ object TrDe {
         "1 · Protezione dalla rimozione (facoltativa)" to "1 · Schutz vor Deinstallation (optional)",
         "Argina: nuovi account bloccati" to "Argina: neue Konten gesperrt",
         "Sblocco già usato oggi" to "Entsperrung heute schon genutzt",
-        "Sblocca per · una sola volta al giorno" to "Entsperren für · nur einmal pro Tag"
+        "Sblocca per · una sola volta al giorno" to "Entsperren für · nur einmal pro Tag",
+        "Oggi" to "Heute",
+        "Blocchi" to "Sperren",
+        "App bloccate da te" to "Von dir gesperrte Apps",
+        "Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla." to "Tippe in der Liste auf eine App, um sie zu sperren, zu verzögern oder freizugeben.",
+        "Nessuna app bloccata." to "Keine gesperrten Apps.",
+        "giorno senza scroll" to "Tag ohne Scrollen",
+        "giorni senza scroll" to "Tage ohne Scrollen",
+        "%d chiusure oggi" to "%d Schließungen heute",
+        "circa %s risparmiati" to "etwa %s gespart"
     )
 }

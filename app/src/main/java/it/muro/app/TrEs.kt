@@ -99,8 +99,6 @@ object TrEs {
         "Passa a Pro" to "Hazte Pro",
         "Gestisci abbonamento" to "Gestionar suscripción",
         "Protezione attiva" to "Protección activa",
-        "App" to "Apps",
-        "Blocca per ore, ritardo di avvio, sblocchi rapidi." to "Bloquea por horas, retraso de inicio, desbloqueos rápidos.",
         "Recupero" to "Recuperación",
         "Attesa 1 min · 10 min · 1 ogni ora" to "Espera 1 min · 10 min · 1 cada hora",
         "Richiedi recupero" to "Pedir recuperación",
@@ -148,6 +146,15 @@ object TrEs {
         "1 · Protezione dalla rimozione (facoltativa)" to "1 · Protección contra la desinstalación (opcional)",
         "Argina: nuovi account bloccati" to "Argina: cuentas nuevas bloqueadas",
         "Sblocco già usato oggi" to "Desbloqueo ya usado hoy",
-        "Sblocca per · una sola volta al giorno" to "Desbloquear por · solo una vez al día"
+        "Sblocca per · una sola volta al giorno" to "Desbloquear por · solo una vez al día",
+        "Oggi" to "Hoy",
+        "Blocchi" to "Bloqueos",
+        "App bloccate da te" to "Apps que bloqueaste",
+        "Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla." to "Toca una app de la lista para bloquearla, retrasarla o desbloquearla.",
+        "Nessuna app bloccata." to "Ninguna app bloqueada.",
+        "giorno senza scroll" to "día sin hacer scroll",
+        "giorni senza scroll" to "días sin hacer scroll",
+        "%d chiusure oggi" to "%d cierres hoy",
+        "circa %s risparmiati" to "unos %s ahorrados"
     )
 }

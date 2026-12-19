@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Argina</string>
     <string name="access_desc">Argina cierra Shorts, Reels, el feed de TikTok y el contenido para adultos, bloquea las apps que eliges y protege sus ajustes. Solo lee nombres de pestañas y direcciones del navegador en este teléfono y nunca los guarda ni los envía.</string>
+    <string name="widget_streak_desc">Tu racha sin hacer scroll, con Argi</string>
+    <string name="widget_stats_desc">Resultados de hoy y tu racha</string>
 </resources>

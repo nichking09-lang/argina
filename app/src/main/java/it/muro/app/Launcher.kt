@@ -76,6 +76,22 @@ object LauncherData {
         saveLocks(c, m)
     }
 
+    /** App bloccate da te adesso: (nome, millisecondi rimasti). */
+    fun lockedList(c: Context): List<Pair<String, Long>> {
+        val pm = c.packageManager
+        val now = System.currentTimeMillis()
+        val out = ArrayList<Pair<String, Long>>()
+        for ((pkg, until) in lockMap(c)) {
+            val label = try {
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+            out.add(Pair(label, Math.max(0L, until - now)))
+        }
+        return out.sortedBy { it.first.lowercase() }
+    }
+
     fun lockText(ms: Long): String {
         val mins = (ms + 59_999L) / 60_000L
         val h = mins / 60
