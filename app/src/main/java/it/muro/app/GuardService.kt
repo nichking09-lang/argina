@@ -1,0 +1,466 @@
+package it.muro.app
+
+import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.net.VpnService
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+
+/**
+ * Il "guardiano": guarda cosa c'e' sullo schermo e ti riporta alla home quando
+ *  - sei dentro Shorts di YouTube (sempre) o su feed/Reels di Instagram, TikTok, Facebook (salvo recupero)
+ *  - apri un'app che hai bloccato tu (salvo sblocco)
+ *  - un browser mostra un indirizzo per adulti, Shorts, o feed/Reels
+ *  - apri impostazioni / disinstallazione dove compare Muro (senza sblocco attivo)
+ */
+class GuardService : AccessibilityService() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L.wrap(newBase))
+    }
+
+    private val h = Handler(Looper.getMainLooper())
+    private var ovView: View? = null
+    private var ovPkg = ""
+    private var ovAnim: ValueAnimator? = null
+    private val seen = HashMap<String, Long>()
+    private var lastScan = 0L
+    private var lastKick = 0L
+    private var kicks = 0
+    private var lastPkg = ""
+    private var appSince = 0L
+
+    private val ytPkgs = setOf(
+        "com.google.android.youtube", "com.google.android.apps.youtube.creator",
+        "app.revanced.android.youtube", "com.vanced.android.youtube"
+    )
+    private val fbPkgs = setOf("com.facebook.katana", "com.facebook.lite")
+    private val igPkgs = setOf("com.instagram.android", "com.instagram.lite")
+    private val ttPkgs = setOf(
+        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+        "com.zhiliaoapp.musically.go", "com.ss.android.ugc.tiktok.lite"
+    )
+    private val browserPkgs = setOf(
+        "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
+        "org.mozilla.firefox", "org.mozilla.fenix", "org.mozilla.focus", "org.mozilla.firefox_beta",
+        "com.sec.android.app.sbrowser", "com.microsoft.emmx", "com.brave.browser",
+        "com.opera.browser", "com.opera.mini.native", "com.duckduckgo.mobile.android",
+        "com.kiwibrowser.browser", "com.vivaldi.browser", "com.google.android.googlequicksearchbox",
+        "com.android.browser", "mark.via.gp", "com.UCMobile.intl"
+    )
+    private val urlIds = listOf(
+        "url_bar", "url_bar_title", "mozac_browser_toolbar_url_view", "location_bar_edit_text",
+        "url_field", "omnibarTextInput", "urlbar", "toolbar_url", "browser_toolbar_url"
+    )
+
+    private val watchdog = object : Runnable {
+        override fun run() {
+            tick()
+            h.postDelayed(this, 10_000L)
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        h.post(watchdog)
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        hideDelay()
+        h.removeCallbacks(watchdog)
+        super.onDestroy()
+    }
+
+    private fun tick() {
+        ClockGuard.check(this)
+        Streak.update(this)
+        if (!Gates.armed(this)) return
+        if (!DnsVpnService.up && VpnService.prepare(this) == null) {
+            DnsVpnService.start(this)
+        }
+    }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        if (e == null) return
+        if (!Gates.armed(this)) return
+        val type = e.eventType
+
+        if (type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            val p = e.packageName?.toString() ?: return
+            if (p in browserPkgs) {
+                val t = e.text?.joinToString(" ") ?: ""
+                if (t.isNotEmpty() && Blocklist.isAdultText(t)) {
+                    kick(L.t("Argina: contenuto bloccato"), true)
+                }
+            }
+            return
+        }
+
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) return
+
+        val now = SystemClock.uptimeMillis()
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastScan < 300L) return
+        lastScan = now
+
+        val root = rootInActiveWindow ?: return
+        val pkg = root.packageName?.toString() ?: return
+        if (pkg == packageName) {
+            lastPkg = ""
+            return
+        }
+        handle(pkg, root)
+    }
+
+    private fun handle(pkg: String, root: AccessibilityNodeInfo) {
+        // 1) protezione delle impostazioni di Muro
+        val updateOk = pkg.contains("packageinstaller") && !isRemoveScreen(root)
+        if (!Gates.unlockActive(this) && !updateOk && isGuardPkg(pkg) &&
+            (hasText(root, "Argina") || hasText(root, "DNS privato") || hasText(root, "Private DNS"))
+        ) {
+            kick(L.t("Argina: impostazioni protette"), true)
+            return
+        }
+
+        // 1a) niente nuovi account o nuovi utenti sul telefono (si sblocca solo con lo sblocco di Argina)
+        if (!Gates.unlockActive(this) && isAccountScreenPkg(pkg) && isAddAccountScreen(root)) {
+            kick(L.t("Argina: nuovi account bloccati"), true)
+            return
+        }
+
+        // 1b) app bloccate da te dal launcher (si aprono solo con uno sblocco o un recupero)
+        if (LauncherData.isLocked(this, pkg) && Gates.pass.state(this) != GState.ACTIVE) {
+            kick(L.t("Argina: app bloccata da te"), true)
+            return
+        }
+
+        // 1c) ritardo di avvio (solo modalita' senza launcher: il launcher di Muro ha il suo)
+        if (delayGate(pkg)) return
+
+        // 2) browser
+        if (pkg in browserPkgs) {
+            val url = readUrl(root, pkg)
+            if (url != null) {
+                val v = urlVerdict(url)
+                if (v == 1) {
+                    kick(L.t("Argina: pagina bloccata"), true)
+                } else if (v == 3 && Entitlements.feedBlocking(this)) {
+                    kick(L.t("Argina: Shorts bloccati"), true)
+                } else if (v == 2 && Entitlements.feedBlocking(this) && !Gates.socialOpen(this)) {
+                    kick(L.t("Argina: feed bloccato"), true)
+                }
+            }
+            return
+        }
+
+        // 3) app social
+        if (pkg != lastPkg) {
+            lastPkg = pkg
+            appSince = SystemClock.uptimeMillis()
+        }
+        if (pkg in ytPkgs) {
+            // YouTube e Studio non vengono mai bloccati: si chiude solo quando si apre uno Short
+            if (Entitlements.feedBlocking(this) && inYtShorts(root, pkg)) kick(L.t("Argina: Shorts bloccati"), false)
+            return
+        }
+        if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
+        val settled = SystemClock.uptimeMillis() - appSince > 5_000L
+        if (pkg in igPkgs) {
+            // profilo e pubblicazione liberi; Reels subito, feed dopo 5 secondi
+            if (inIgReels(root, pkg)) {
+                kick(L.t("Argina: Reels bloccati"), false)
+            } else if (settled && inIgFeed(root, pkg)) {
+                kick(L.t("Argina: feed bloccato"), true)
+            }
+            return
+        }
+        if (pkg in ttPkgs) {
+            if (settled && selectedTab(root, listOf("Per te", "For You", "Seguiti", "Following", "Home", "Esplora", "Discover"))) {
+                kick(L.t("Argina: feed bloccato"), true)
+            }
+            return
+        }
+        if (pkg in fbPkgs) {
+            if (settled && selectedTab(root, listOf("Home", "Video", "Reels", "Watch"))) {
+                kick(L.t("Argina: feed bloccato"), true)
+            }
+        }
+    }
+
+    /** Una scheda del menu in basso con questo nome risulta selezionata. */
+    private fun selectedTab(root: AccessibilityNodeInfo, names: List<String>): Boolean {
+        for (n in names) {
+            if (anySelected(root.findAccessibilityNodeInfosByText(n))) return true
+        }
+        return false
+    }
+
+    private fun isGuardPkg(p: String): Boolean =
+        p.contains("settings") || p.contains("packageinstaller") ||
+            p.contains("permissioncontroller") || p == "com.android.vending" ||
+            p.contains("securitycenter") || p.contains("devicecare") || p.contains("smartmanager")
+
+    private fun isAccountScreenPkg(p: String): Boolean =
+        isGuardPkg(p) || p == "com.google.android.gms" || p == "com.google.android.youtube" ||
+            p == "com.google.android.gm"
+
+    /** Schermate per aggiungere un account o creare un utente/profilo sul telefono. */
+    private fun isAddAccountScreen(root: AccessibilityNodeInfo): Boolean {
+        val t = arrayOf(
+            "Aggiungi account", "Aggiungi un account", "Crea account", "Crea un account Google",
+            "Aggiungi utente", "Aggiungi un utente", "Nuovo utente", "Aggiungi profilo",
+            "Add account", "Add an account", "Create account", "Create a Google Account",
+            "Add user", "Add a user", "New user", "Add profile",
+            "Añadir cuenta", "Añadir usuario", "Crear cuenta",
+            "Ajouter un compte", "Ajouter un utilisateur", "Créer un compte",
+            "Konto hinzufügen", "Nutzer hinzufügen", "Konto erstellen"
+        )
+        for (x in t) if (hasText(root, x)) return true
+        return false
+    }
+
+    /** Schermata che parla di disinstallare/rimuovere: quella resta protetta. */
+    private fun isRemoveScreen(root: AccessibilityNodeInfo): Boolean =
+        hasText(root, "disinstall") || hasText(root, "uninstall") ||
+            hasText(root, "rimuov") || hasText(root, "remove") || hasText(root, "elimin") ||
+            hasText(root, "delete")
+
+    private fun hasText(root: AccessibilityNodeInfo, t: String): Boolean {
+        val l = root.findAccessibilityNodeInfosByText(t)
+        return l != null && l.isNotEmpty()
+    }
+
+    private fun hasId(root: AccessibilityNodeInfo, pkg: String, id: String): Boolean {
+        val l = root.findAccessibilityNodeInfosByViewId("$pkg:id/$id")
+        return l != null && l.isNotEmpty()
+    }
+
+    private fun anySelected(l: List<AccessibilityNodeInfo>?): Boolean {
+        if (l == null) return false
+        for (n in l) {
+            if (n.isSelected) return true
+        }
+        return false
+    }
+
+    private fun inYtShorts(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        val ids = listOf(
+            "reel_recycler", "reel_player_page_container", "reel_watch_fragment_root",
+            "shorts_container", "reel_channel_bar", "reel_dyn_remix"
+        )
+        for (id in ids) {
+            if (hasId(root, pkg, id)) return true
+        }
+        return false
+    }
+
+    private fun inIgReels(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        val ids = listOf(
+            "clips_viewer_view_pager", "clips_viewer_video_layout", "root_clips_layout",
+            "clips_swipe_refresh_container"
+        )
+        for (id in ids) {
+            if (hasId(root, pkg, id)) return true
+        }
+        return false
+    }
+
+    private fun inIgFeed(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        return anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/feed_tab"))
+    }
+
+    private fun readUrl(root: AccessibilityNodeInfo, pkg: String): String? {
+        for (id in urlIds) {
+            val l = root.findAccessibilityNodeInfosByViewId("$pkg:id/$id")
+            if (l != null) {
+                for (n in l) {
+                    val t = n.text?.toString()
+                    if (!t.isNullOrEmpty()) return t
+                }
+            }
+        }
+        return null
+    }
+
+    private fun hostIn(host: String, list: List<String>): Boolean =
+        list.any { host == it || host.endsWith(".$it") }
+
+    /** 0 = ok, 1 = sempre bloccato, 2 = bloccato salvo recupero (feed e Reels) */
+    private fun urlVerdict(url: String): Int {
+        val s = url.lowercase()
+        if (Blocklist.isAdultText(s)) return 1
+        if (s.contains("youtube") && s.contains("/shorts")) return 3
+        val rest = s.substringAfter("://")
+        val host = rest.substringBefore('/').substringBefore('?').substringBefore(':')
+        val path = "/" + rest.substringAfter('/', "").substringBefore('?').trim('/')
+        val root = path == "/"
+        if (hostIn(host, Blocklist.instagram) && (root || path.startsWith("/reel") || path.startsWith("/explore"))) return 2
+        if (hostIn(host, Blocklist.facebook) && (root || path.startsWith("/reel") || path.startsWith("/watch") || path.startsWith("/video"))) return 2
+        if (hostIn(host, Blocklist.tiktok) && (root || path.startsWith("/foryou") || path.startsWith("/explore") || path.startsWith("/following") || path.startsWith("/live"))) return 2
+        return 0
+    }
+
+    // ---------- ritardo di avvio con schermata sopra l'app ----------
+
+    /** true = la schermata di attesa e' in corso e il resto dei controlli puo' aspettare. */
+    private fun delayGate(pkg: String): Boolean {
+        if (!Modes.blocksOnly(this)) {
+            hideDelay()
+            return false
+        }
+        if (ovView != null) {
+            if (pkg == ovPkg) return true
+            hideDelay()
+        }
+        val d = LauncherData.delay(this, pkg)
+        val now = SystemClock.uptimeMillis()
+        if (d <= 0) return false
+        val last = seen[pkg]
+        if (last != null && now - last < 45_000L) {
+            seen[pkg] = now
+            return false
+        }
+        showDelay(pkg, d)
+        return ovView != null
+    }
+
+    private fun showDelay(pkg: String, secs: Int) {
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg
+        }
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val ctx: Context = this
+
+        val rootV = FrameLayout(ctx)
+        rootV.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#F26BD6F8"), Color.parseColor("#F21B4FA8"))
+        )
+        rootV.isClickable = true
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER
+
+        fun t(s: String, sp: Float, color: Int, face: android.graphics.Typeface): TextView {
+            val v = TextView(ctx)
+            v.text = s
+            v.textSize = sp
+            v.setTextColor(color)
+            v.typeface = face
+            v.gravity = Gravity.CENTER
+            return v
+        }
+        col.addView(t(label, 32f, Ui.fg, Ui.thin()))
+        val ring = RingView(ctx)
+        val rl = LinearLayout.LayoutParams(Ui.dpi(ctx, 240), Ui.dpi(240))
+        rl.topMargin = Ui.dpi(ctx, 26)
+        col.addView(ring, rl)
+        val q = t(L.t("Ti serve davvero adesso?"), 16f, Ui.fgDim, Ui.light())
+        val ql = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ql.topMargin = Ui.dpi(ctx, 26)
+        col.addView(q, ql)
+        val cancel = t(L.t("Annulla"), 16f, Ui.fg, Ui.medium())
+        cancel.setPadding(Ui.dpi(ctx, 40), Ui.dpi(ctx, 14), Ui.dpi(ctx, 46), Ui.dpi(ctx, 14))
+        cancel.background = CutDrawable(Ui.glassSky, Ui.glassEdge, Ui.dpi(ctx, 10).toFloat())
+        cancel.setOnClickListener {
+            hideDelay()
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+        val cl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        cl.topMargin = Ui.dpi(ctx, 30)
+        col.addView(cancel, cl)
+        rootV.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        )
+        try {
+            wm.addView(rootV, lp)
+        } catch (e: Exception) {
+            return
+        }
+        ovView = rootV
+        ovPkg = pkg
+
+        ring.fraction = 1f
+        ring.big = "$secs"
+        ring.small = L.t("secondi")
+        val total = secs * 1000L
+        ovAnim?.cancel()
+        ovAnim = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = total
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                ring.fraction = f
+                ring.big = Math.max(1, Math.ceil((f * secs).toDouble()).toInt()).toString()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (cancelled) return
+                    seen[pkg] = SystemClock.uptimeMillis()
+                    hideDelay()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun hideDelay() {
+        ovAnim?.cancel()
+        ovAnim = null
+        val v = ovView ?: return
+        ovView = null
+        ovPkg = ""
+        try {
+            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun kick(msg: String, hard: Boolean) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastKick < 700L) return
+        if (now - lastKick > 5000L) kicks = 0
+        lastKick = now
+        kicks++
+        Stats.add(this)
+        performGlobalAction(if (hard || kicks >= 2) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
+        try {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+        }
+    }
+}

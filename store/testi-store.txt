@@ -1,0 +1,38 @@
+=== ITALIANO ===
+Titolo (max 30): Argina: blocca app e feed
+Descrizione breve (max 80): Blocca app per ore, chiudi Shorts e Reels, usa meno il telefono.
+
+Descrizione completa:
+Argina ti aiuta a usare meno il telefono, con blocchi che non si aggirano d'impulso.
+
+• Blocca le app per 3, 4, 5... fino a 24 ore, con scelte rapide.
+• Ritardo di avvio: qualche secondo di attesa prima di aprire un'app.
+• Sblocco di un'app bloccata da te per 1, 2 o 3 ore, una sola volta al giorno.
+• Chiude Shorts, Reels e i feed di TikTok e Facebook (Pro, oppure pass di 24 ore guardando una pubblicità). Profilo e pubblicazione restano liberi.
+• Filtro per i contenuti per adulti.
+• Due modi d'uso: solo blocchi (tieni la tua Home) oppure launcher Argina, minimale e senza distrazioni.
+• Lingue: italiano, inglese, español, français, Deutsch.
+• Sblocco con attesa di 30 minuti: per disattivare Argina devi aspettare.
+
+PERMESSI. Argina usa il servizio di accessibilità per leggere, solo sul tuo telefono, nomi di schede e indirizzi dei browser e chiudere feed e contenuti bloccati; non salva né invia ciò che legge. Usa una VPN locale per filtrare i siti per adulti e l'amministratore del dispositivo per rendere più difficile la disinstallazione impulsiva. Ti spiega tutto prima di chiederti il permesso.
+
+Argina non è un servizio medico.
+Abbonamento Pro con rinnovo automatico, disdicibile in ogni momento da Google Play.
+
+=== ENGLISH ===
+Title: Argina: app & feed blocker
+Short: Lock apps for hours, close Shorts and Reels, use your phone less.
+
+Full: Argina helps you use your phone less, with blocks that are hard to undo on impulse.
+• Lock apps for 3 to 24 hours, with quick presets.
+• Launch delay: a few seconds' pause before an app opens.
+• Quick 10-minute unlock, twice a day, for emergencies.
+• Closes Shorts, Reels and TikTok/Facebook feeds (Pro, or a 24-hour pass by watching an ad). Profile and posting stay free.
+• Adult content filter.
+• Two modes: blocks only (keep your Home screen) or the minimal Argina launcher.
+• Languages: Italiano, English, Español, Français, Deutsch.
+• 30-minute unlock wait: to turn Argina off, you have to wait.
+
+PERMISSIONS. Argina uses the accessibility service to read, on your phone only, tab names and browser addresses and close feeds and blocked content; it never stores or sends what it reads. It uses a local VPN to filter adult sites and device admin to make impulsive uninstalling harder. It explains everything before asking.
+
+Argina is not a medical service. Pro is an auto-renewing subscription, cancellable any time in Google Play.

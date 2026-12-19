@@ -1,0 +1,82 @@
+package it.muro.app
+
+import android.content.Context
+import java.time.LocalDate
+
+/**
+ * Serie di giorni "puliti": un giorno e' pulito se con la protezione attiva
+ * non hai usato ne' un Recupero ne' lo sblocco/disattivazione.
+ * Funziona solo con la protezione armata; se la disattivi la serie riparte.
+ */
+object Streak {
+    private fun today(): Long = LocalDate.now().toEpochDay()
+
+    /** Chiamata quando si usa un Recupero o lo sblocco: la serie di oggi e' persa. */
+    fun markDirty(c: Context) {
+        // Pro: uno scudo a settimana protegge la serie da un Recupero o da uno sblocco
+        if (shieldReady(c)) {
+            Store.setL(c, "st_shield", today())
+            return
+        }
+        Store.setL(c, "st_dirty", today())
+        Store.setL(c, "st_cel", 0L)
+    }
+
+    fun shieldReady(c: Context): Boolean =
+        Entitlements.isPro(c) && today() - Store.l(c, "st_shield", -7L) >= 7L
+
+    /** Porta avanti il conteggio dei giorni completati. Si puo' chiamare quante volte si vuole. */
+    fun update(c: Context) {
+        val t = today()
+        if (!Gates.armed(c)) {
+            Store.setL(c, "st_n", 0L)
+            Store.setL(c, "st_last", 0L)
+            return
+        }
+        var last = Store.l(c, "st_last")
+        var n = Store.l(c, "st_n")
+        if (last == 0L) {
+            Store.setL(c, "st_last", t - 1)
+            Store.setL(c, "st_n", 0L)
+            return
+        }
+        if (last > t) last = t - 1
+        val dirty = Store.l(c, "st_dirty", -1L)
+        var d = last + 1
+        while (d < t) {
+            n = if (dirty == d) 0L else n + 1
+            d++
+        }
+        Store.setL(c, "st_n", n)
+        Store.setL(c, "st_last", t - 1)
+        val shown = current(c)
+        if (shown > Store.l(c, "st_best")) Store.setL(c, "st_best", shown.toLong())
+    }
+
+    /** Giorni di fila mostrati (oggi compreso, se non l'hai ancora rotta). */
+    fun current(c: Context): Int {
+        if (!Gates.armed(c)) return 0
+        if (Store.l(c, "st_dirty", -1L) == today()) return 0
+        return Store.l(c, "st_n").toInt() + 1
+    }
+
+    private val steps = intArrayOf(3, 7, 14, 30, 60, 100, 365)
+
+    /** Traguardo raggiunto e non ancora festeggiato (0 se nessuno). */
+    fun pendingMilestone(c: Context): Int {
+        val n = current(c)
+        val done = Store.l(c, "st_cel").toInt()
+        var hit = 0
+        for (s in steps) if (n >= s && s > done) hit = s
+        return hit
+    }
+
+    fun celebrated(c: Context, n: Int) {
+        Store.setL(c, "st_cel", n.toLong())
+    }
+
+    fun best(c: Context): Int = Math.max(Store.l(c, "st_best").toInt(), current(c))
+
+    fun label(n: Int): String =
+        if (n == 1) L.t("1 giorno senza scroll") else L.f("%d giorni senza scroll", n)
+}
