@@ -18,6 +18,7 @@ object Streak {
             Store.setL(c, "st_shield", today())
             return
         }
+        if (Game.useShield(c)) return
         Store.setL(c, "st_dirty", today())
         Store.setL(c, "st_cel", 0L)
     }
@@ -45,6 +46,7 @@ object Streak {
         var d = last + 1
         while (d < t) {
             n = if (dirty == d) 0L else n + 1
+            if (dirty != d) Game.earn(c, 10 + Math.min(n.toInt(), 10))
             d++
         }
         Store.setL(c, "st_n", n)
@@ -73,6 +75,7 @@ object Streak {
 
     fun celebrated(c: Context, n: Int) {
         Store.setL(c, "st_cel", n.toLong())
+        Game.earn(c, Game.bonusFor(n))
     }
 
     fun best(c: Context): Int = Math.max(Store.l(c, "st_best").toInt(), current(c))

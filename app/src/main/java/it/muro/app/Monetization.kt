@@ -147,6 +147,35 @@ object Monetization {
         ad.show(a) { _ -> earned = true }
     }
 
+    /**
+     * Il pass di 24 ore costa Game.ADS_PER_PASS annunci di fila (circa un minuto in tutto).
+     * Se il secondo non e' pronto entro 6 secondi, il pass si concede lo stesso: l'utente ha fatto la sua parte.
+     */
+    fun watchAdsForPass(a: Activity, left: Int, done: (Boolean) -> Unit) {
+        watchAdForDayPass(a) { ok ->
+            if (!ok) {
+                done(false)
+            } else if (left <= 1) {
+                done(true)
+            } else {
+                toast(a, L.t("Ancora un annuncio e il pass è tuo."))
+                var tries = 0
+                val check = object : Runnable {
+                    override fun run() {
+                        if (rewarded != null) {
+                            watchAdsForPass(a, left - 1, done)
+                        } else if (++tries >= 12) {
+                            done(true)
+                        } else {
+                            main.postDelayed(this, 500L)
+                        }
+                    }
+                }
+                main.postDelayed(check, 400L)
+            }
+        }
+    }
+
     // ================= ABBONAMENTO PRO =================
 
     private val listener = PurchasesUpdatedListener { result, purchases ->

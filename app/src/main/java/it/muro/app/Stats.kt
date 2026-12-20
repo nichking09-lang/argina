@@ -16,6 +16,7 @@ object Stats {
         Store.setL(c, "sx_day", t)
         Store.setL(c, "sx_today", d + 1)
         Store.setL(c, "sx_total", Store.l(c, "sx_total") + 1)
+        Game.closure(c)
         Widgets.refreshIfChanged(c)
     }
 

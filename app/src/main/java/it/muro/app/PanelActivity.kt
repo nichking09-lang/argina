@@ -52,6 +52,8 @@ class PanelActivity : Activity() {
     private lateinit var tabBar: LinearLayout
     private lateinit var scroll: ScrollView
     private var tab = 0
+    private var animNext = true
+    private var levelUp = false
     private var ageOk: CheckBox? = null
     private var ageChecked = false
 
@@ -94,9 +96,11 @@ class PanelActivity : Activity() {
         b.stateListAnimator = null
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         b.setTextColor(if (primary) Color.WHITE else if (danger) red else fg)
-        b.background = if (primary) CutDrawable(acc, 0, dp(10).toFloat(), Ui.deep)
-        else CutDrawable(soft, 0, dp(10).toFloat())
-        b.setPadding(dp(18), dp(14), dp(24), dp(14))
+        val bg = GradientDrawable()
+        bg.cornerRadius = dp(16).toFloat()
+        bg.setColor(if (primary) acc else soft)
+        b.background = bg
+        b.setPadding(dp(18), dp(14), dp(18), dp(14))
         b.layoutParams = lp(10)
         b.setOnClickListener { onClick() }
         return b
@@ -160,27 +164,32 @@ class PanelActivity : Activity() {
         frame.addView(sv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(22), dp(48), dp(22), dp(120))
+        col.setPadding(dp(22), dp(40), dp(22), dp(120))
         sv.addView(col)
 
         val head = LinearLayout(this)
-        head.orientation = LinearLayout.HORIZONTAL
-        head.gravity = Gravity.CENTER_VERTICAL
+        head.orientation = LinearLayout.VERTICAL
+        head.gravity = Gravity.CENTER_HORIZONTAL
         mascot = MascotView(this)
-        head.addView(mascot, LinearLayout.LayoutParams(dp(124), dp(124)))
-        val big = text("Argina", 42f, Color.WHITE)
-        big.setTypeface(Ui.thin())
-        big.setPadding(dp(6), 0, 0, 0)
+        head.addView(mascot, LinearLayout.LayoutParams(dp(230), dp(230)))
+        val big = text("Argina", 22f, Color.WHITE)
+        big.setTypeface(Ui.light())
+        big.letterSpacing = 0.18f
+        big.gravity = Gravity.CENTER
+        big.setPadding(0, dp(4), 0, 0)
         head.addView(big)
-        col.addView(head)
+        col.addView(head, lp(0))
 
-        tvMsg = text("", 19f, Color.WHITE)
-        tvMsg.setPadding(dp(24), dp(26), dp(30), dp(28))
-        tvMsg.background = CutDrawable(Ui.glassSky, Ui.glassEdge, dp(26).toFloat())
+        tvMsg = text("", 17f, Color.WHITE)
+        tvMsg.gravity = Gravity.CENTER
         tvMsg.typeface = Ui.light()
-        tvMsg.setLineSpacing(0f, 1.22f)
-        tvMsg.elevation = dp(8).toFloat()
-        tvMsg.layoutParams = lp(20)
+        tvMsg.setLineSpacing(0f, 1.25f)
+        tvMsg.setPadding(dp(8), dp(14), dp(8), dp(6))
+        tvMsg.layoutParams = lp(6)
+        tvMsg.setOnClickListener {
+            Messages.bump(this)
+            refreshMessage()
+        }
         col.addView(tvMsg)
 
         dyn = LinearLayout(this)
@@ -194,10 +203,9 @@ class PanelActivity : Activity() {
         tabBar.setPadding(dp(8), dp(8), dp(8), dp(8))
         val tbg = GradientDrawable()
         tbg.cornerRadius = dp(30).toFloat()
-        tbg.setColor(Color.parseColor("#F2FFFFFF"))
+        tbg.setColor(Color.parseColor("#33FFFFFF"))
         tabBar.background = tbg
-        tabBar.elevation = dp(10).toFloat()
-        val tlp = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(66), Gravity.BOTTOM)
+                val tlp = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(66), Gravity.BOTTOM)
         tlp.setMargins(dp(16), 0, dp(16), dp(18))
         frame.addView(tabBar, tlp)
         tabBar.visibility = View.GONE
@@ -207,17 +215,18 @@ class PanelActivity : Activity() {
 
     private fun buildTabs() {
         tabBar.removeAllViews()
-        val names = arrayOf("🏠  " + L.t("Oggi"), "🧱  " + L.t("Blocchi"), "⚙️  " + L.t("Impostazioni"))
+        val names = arrayOf(L.t("Oggi"), L.t("Negozio"), L.t("Blocchi"), L.t("Impostazioni"))
         for (i in names.indices) {
-            val t = text(names[i], 13f, if (i == tab) Color.WHITE else dim, true)
+            val t = text(names[i], 12.5f, if (i == tab) Ui.deep else Color.WHITE, true)
             t.gravity = Gravity.CENTER
             t.setSingleLine(true)
             val g = GradientDrawable()
             g.cornerRadius = dp(24).toFloat()
-            g.setColor(if (i == tab) acc else Color.TRANSPARENT)
+            g.setColor(if (i == tab) Color.WHITE else Color.TRANSPARENT)
             t.background = g
             t.setOnClickListener {
                 if (tab != i) {
+                    animNext = true
                     tab = i
                     lastSig = ""
                     refresh()
@@ -239,11 +248,13 @@ class PanelActivity : Activity() {
         h.removeCallbacks(tick)
         h.post(tick)
         if (Store.b(this, "onboarded")) {
-            Monetization.sync(this) {
-                lastSig = ""
-                refresh()
+            if (Edition.MONETIZATION) {
+                Monetization.sync(this) {
+                    lastSig = ""
+                    refresh()
+                }
+                Monetization.prepareAds(this)
             }
-            Monetization.prepareAds(this)
         }
     }
 
@@ -260,7 +271,7 @@ class PanelActivity : Activity() {
     private fun refreshMessage() {
         if (Store.b(this, "onboarded") && (!Gates.armed(this) || tab == 0)) {
             tvMsg.visibility = View.VISIBLE
-            tvMsg.text = Messages.today(this)
+            tvMsg.text = Messages.bubble(this)
         } else {
             tvMsg.visibility = View.GONE
         }
@@ -373,7 +384,13 @@ class PanelActivity : Activity() {
     private fun refresh() {
         Streak.update(this)
         celebrate()
-        val sig = listOf(tab, Streak.current(this), Stats.today(this),
+        val lvNow = Game.level(this)
+        if (lvNow > Store.i(this, "g_lvs", 1)) {
+            Store.setI(this, "g_lvs", lvNow)
+            toast(L.f("Livello %d · %s", lvNow, Game.title(lvNow)))
+            levelUp = true
+        }
+        val sig = listOf(tab, Streak.current(this), Stats.today(this), Game.pts(this), Game.themeId(this), Game.shields(this),
             Store.b(this, "onboarded"), Gates.armed(this), isAdmin(), VpnService.prepare(this) == null, accessOn(),
             Gates.pause.state(this), Gates.unlock.state(this), Entitlements.isPro(this), Entitlements.dayPassActive(this),
             L.lang, Modes.get(this), Morning.enabled(this)
@@ -383,6 +400,16 @@ class PanelActivity : Activity() {
             rebuild()
         }
         mascot.mood = Mascot.moodNow(this)
+        val day = java.time.LocalDate.now().toEpochDay()
+        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        mascot.morning = hr in 5..11 && Store.l(this, "g_morn") != day
+        if (levelUp) {
+            levelUp = false
+            mascot.event("lvl")
+        } else if (Gates.armed(this) && Streak.current(this) == 0 && Store.l(this, "st_dirty", -1L) == day && Store.l(this, "g_lost") != day) {
+            Store.setL(this, "g_lost", day)
+            mascot.event("lost")
+        }
         Widgets.refreshIfChanged(this)
         for ((tv, g) in lines) tv.text = describe(g)
         for ((r, g) in rings) updateRing(r, g)
@@ -393,16 +420,18 @@ class PanelActivity : Activity() {
     private fun card(title: String, sub: String, g: Gate?): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
-        c.setPadding(dp(22), dp(20), dp(26), dp(20))
-        c.background = CutDrawable(Color.parseColor("#EBFFFFFF"), Color.parseColor("#55FFFFFF"), dp(18).toFloat())
-        c.elevation = dp(3).toFloat()
+        c.setPadding(dp(22), dp(20), dp(22), dp(20))
+        val cb = GradientDrawable()
+        cb.cornerRadius = dp(24).toFloat()
+        cb.setColor(Color.WHITE)
+        c.background = cb
         c.layoutParams = lp(16)
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
         val left = LinearLayout(this)
         left.orientation = LinearLayout.VERTICAL
-        left.addView(text(title, 17f, fg, true))
+        left.addView(text(title, 16f, fg, true).also { it.typeface = Ui.medium() })
         if (sub.isNotEmpty()) {
             val s = text(sub, 12.5f, dim)
             s.setPadding(0, dp(4), dp(8), dp(6))
@@ -424,7 +453,39 @@ class PanelActivity : Activity() {
         return c
     }
 
+    /** Ingresso a cascata: ogni blocco sale e compare uno dopo l'altro. */
+    private fun animateIn(first: Boolean) {
+        val base = if (first) 450L else 0L
+        for (i in 0 until dyn.childCount) {
+            val v = dyn.getChildAt(i)
+            v.alpha = 0f
+            v.translationY = dp(28).toFloat()
+            v.animate().alpha(1f).translationY(0f).setStartDelay(base + i * 110L).setDuration(420L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+        }
+        if (first) {
+            tvMsg.alpha = 0f
+            tvMsg.animate().alpha(1f).setStartDelay(1300L).setDuration(600L).start()
+            if (tabBar.visibility == View.VISIBLE) {
+                tabBar.translationY = dp(120).toFloat()
+                tabBar.animate().translationY(0f).setStartDelay(900L).setDuration(500L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+            }
+        }
+    }
+
+    private var introShown = false
+
     private fun rebuild() {
+        rebuildInner()
+        if (animNext && Store.b(this, "onboarded")) {
+            animNext = false
+            animateIn(!introShown)
+            introShown = true
+        }
+    }
+
+    private fun rebuildInner() {
         dyn.removeAllViews()
         lines.clear()
         rings.clear()
@@ -444,7 +505,8 @@ class PanelActivity : Activity() {
         buildTabs()
         when (tab) {
             0 -> buildArmed()
-            1 -> buildBlocksTab()
+            1 -> buildShop()
+            2 -> buildBlocksTab()
             else -> buildSettings()
         }
     }
@@ -566,6 +628,7 @@ class PanelActivity : Activity() {
     }
 
     private fun buildPlan() {
+        if (!Edition.MONETIZATION) return
         val pro = Entitlements.isPro(this)
         val pass = Entitlements.dayPassActive(this)
         val sub = when {
@@ -575,8 +638,9 @@ class PanelActivity : Activity() {
         }
         val c = card(L.t("Blocco di feed, Reels e Shorts"), sub, null)
         if (!pro) {
-            c.addView(btn(L.t("Guarda una pubblicità · attivo 24 h"), primary = true) {
-                Monetization.watchAdForDayPass(this) { ok ->
+            c.addView(text(L.t("Pro: niente pubblicità, punti doppi, uno scudo ogni settimana e lo sfondo Oro."), 12.5f, dim).also { it.setPadding(0, dp(6), 0, dp(2)) })
+            c.addView(btn(L.t("Guarda 2 annunci (circa 1 minuto) · attivo 24 h"), primary = true) {
+                Monetization.watchAdsForPass(this, Game.ADS_PER_PASS) { ok ->
                     if (ok) {
                         Entitlements.grantDayPass(this)
                         lastSig = ""
@@ -596,46 +660,240 @@ class PanelActivity : Activity() {
         })
     }
 
-    private fun buildStreakCards() {
-        val tot = Stats.total(this)
-        val sc = card(L.t("I tuoi risultati"), "", null)
-        sc.addView(text(L.f("Oggi: %d chiusure · circa %s risparmiati", Stats.today(this), Stats.hours(Stats.minutesToday(this))), 15f, fg, true))
-        sc.addView(text(L.f("Da sempre: %d chiusure · circa %s", tot, Stats.hours(Stats.minutesTotal(this))), 12.5f, dim))
-        if (!Entitlements.isPro(this) && tot >= 20) {
-            sc.addView(text(L.t("Con Pro chiudo anche feed e Reels: risparmi molto di più."), 12.5f, dim))
+    private fun weekRow(n: Int, fire: Boolean): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.layoutParams = lp(14)
+        for (i in 6 downTo 0) {
+            val day = java.time.LocalDate.now().minusDays(i.toLong())
+            val letter = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale(L.lang))
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER
+            val l = text(letter.uppercase(), 11f, Color.parseColor("#E6FFFFFF"), true)
+            l.gravity = Gravity.CENTER
+            col.addView(l)
+            val on = i < n
+            val dot = text(if (on) "✓" else "", 16f, if (fire) Color.parseColor("#E5601A") else Ui.deep, true)
+            dot.gravity = Gravity.CENTER
+            val g = GradientDrawable()
+            g.shape = GradientDrawable.OVAL
+            if (on) g.setColor(Color.WHITE) else {
+                g.setColor(Color.parseColor("#33FFFFFF"))
+                g.setStroke(dp(2), Color.parseColor("#66FFFFFF"))
+            }
+            dot.background = g
+            val dlp = LinearLayout.LayoutParams(dp(34), dp(34))
+            dlp.topMargin = dp(4)
+            col.addView(dot, dlp)
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        return row
+    }
 
-        val sn = Streak.current(this)
-        val str = card(L.t("Serie"), L.f("Record: %d · un Recupero o uno sblocco azzera la serie.", Streak.best(this)), null)
-        str.addView(text(Streak.label(sn), 26f, acc, true))
-        if (Entitlements.isPro(this)) {
-            str.addView(text(if (Streak.shieldReady(this)) L.t("Scudo Pro pronto: protegge la serie una volta a settimana.") else L.t("Scudo Pro usato: torna tra pochi giorni."), 12.5f, dim))
-        } else if (sn >= 3) {
-            str.addView(text(L.t("Con Pro uno scudo settimanale protegge la serie se hai bisogno di un Recupero."), 12.5f, dim))
-            str.addView(btn(L.t("Passa a Pro"), primary = true) { Monetization.buyPro(this) { } })
-        }
-        str.addView(btn(L.t("Condividi la serie")) {
+    private fun buildStreakCards() {
+        val n = Streak.current(this)
+        val fire = n >= 5
+        val hero = LinearLayout(this)
+        hero.orientation = LinearLayout.VERTICAL
+        hero.gravity = Gravity.CENTER_HORIZONTAL
+        hero.setPadding(0, dp(8), 0, dp(4))
+        hero.layoutParams = lp(10)
+        val num = text(n.toString(), 104f, if (fire) Color.parseColor("#FFD66B") else Color.WHITE)
+        num.typeface = Ui.thin()
+        num.includeFontPadding = false
+        num.gravity = Gravity.CENTER
+        hero.addView(num)
+        val lab = text((if (n >= 1) "🔥  " else "🌱  ") + (if (n == 1) L.t("giorno senza scroll") else L.t("giorni senza scroll")), 15f, Color.parseColor("#F2FFFFFF"))
+        lab.gravity = Gravity.CENTER
+        hero.addView(lab)
+        hero.addView(weekRow(n, fire))
+        val rec = L.f("Record personale: %d", Streak.best(this)) + if (Entitlements.isPro(this)) "  ·  " + (if (Streak.shieldReady(this)) L.t("Scudo Pro pronto: protegge la serie una volta a settimana.") else L.t("Scudo Pro usato: torna tra pochi giorni.")) else ""
+        val recT = text(rec, 12.5f, Color.parseColor("#CCFFFFFF"))
+        recT.gravity = Gravity.CENTER
+        recT.setPadding(0, dp(12), 0, 0)
+        hero.addView(recT)
+        val sh = text(L.t("Condividi la serie"), 14f, Color.WHITE, true)
+        sh.gravity = Gravity.CENTER
+        sh.setPadding(dp(22), dp(10), dp(22), dp(10))
+        val sg = GradientDrawable()
+        sg.cornerRadius = dp(22).toFloat()
+        sg.setStroke(dp(1), Color.parseColor("#99FFFFFF"))
+        sg.setColor(Color.TRANSPARENT)
+        sh.background = sg
+        sh.setOnClickListener {
             val msg = L.f("%s con Argina. Niente Shorts, niente Reels.", Streak.label(Streak.current(this)))
             val i = Intent(Intent.ACTION_SEND)
             i.type = "text/plain"
             i.putExtra(Intent.EXTRA_TEXT, msg)
             startActivity(Intent.createChooser(i, L.t("Condividi la serie")))
-        })
+        }
+        val shp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        shp.topMargin = dp(16)
+        hero.addView(sh, shp)
+        dyn.addView(hero)
 
+        val tot = Stats.total(this)
+        val sc = card(L.t("I tuoi risultati"), "", null)
+        sc.addView(text(L.f("Oggi: %d chiusure · circa %s risparmiati", Stats.today(this), Stats.hours(Stats.minutesToday(this))), 15f, fg, true))
+        sc.addView(text(L.f("Da sempre: %d chiusure · circa %s", tot, Stats.hours(Stats.minutesTotal(this))), 12.5f, dim))
     }
 
     private fun buildArmed() {
         buildStreakCards()
+        buildLevel()
         buildPlan()
         val st = text("●  " + L.t("Protezione attiva"), 14f, acc, true)
-        st.setPadding(dp(16), dp(8), dp(16), dp(8))
-        st.background = CutDrawable(Color.parseColor("#CCFFFFFF"), 0, dp(8).toFloat())
+        st.setTextColor(Color.parseColor("#E6FFFFFF"))
+        st.gravity = Gravity.CENTER
+        st.setPadding(0, dp(8), 0, dp(8))
         val stp = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
         stp.topMargin = dp(20)
         st.layoutParams = stp
         dyn.addView(st)
+    }
+
+    private fun buildLevel() {
+        val lv = Game.level(this)
+        val c = card(L.f("Livello %d · %s", lv, Game.title(lv)), L.f("%d punti", Game.pts(this)), null)
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        val tr = GradientDrawable()
+        tr.cornerRadius = dp(6).toFloat()
+        tr.setColor(soft)
+        bar.background = tr
+        val f = Game.progress(this)
+        val fill = View(this)
+        val fg2 = GradientDrawable()
+        fg2.cornerRadius = dp(6).toFloat()
+        fg2.setColor(acc)
+        fill.background = fg2
+        bar.addView(fill, LinearLayout.LayoutParams(0, dp(10), f))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, dp(10), 1f - f))
+        c.addView(bar, lp(2))
+        c.addView(text(L.f("Mancano %d punti al livello successivo", Game.toNext(this)), 12.5f, dim).also { it.setPadding(0, dp(8), 0, 0) })
+    }
+
+    private fun themeName(id: String): String = when (id) {
+        "sunset" -> L.t("Tramonto")
+        "night" -> L.t("Notte")
+        "forest" -> L.t("Bosco")
+        "candy" -> L.t("Zucchero")
+        "gold" -> L.t("Oro")
+        else -> L.t("Cielo")
+    }
+
+    private fun refreshNow() {
+        lastSig = ""
+        refresh()
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    /** Riga del negozio: pallino colore (facoltativo), titolo, sottotitolo, pulsante a destra. */
+    private fun shopRow(parent: LinearLayout, title: String, sub: String, label: String, active: Boolean, swatch: Theme?, onClick: () -> Unit) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(10), 0, dp(10))
+        if (swatch != null) {
+            val sw = View(this)
+            val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(swatch.a, swatch.b, swatch.c))
+            g.shape = GradientDrawable.OVAL
+            sw.background = g
+            val sp = LinearLayout.LayoutParams(dp(34), dp(34))
+            sp.rightMargin = dp(14)
+            row.addView(sw, sp)
+        }
+        val mid = LinearLayout(this)
+        mid.orientation = LinearLayout.VERTICAL
+        mid.addView(text(title, 15f, fg, true))
+        if (sub.isNotEmpty()) mid.addView(text(sub, 12f, dim))
+        row.addView(mid, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val b = text(label, 13f, if (active) dim else Color.WHITE, true)
+        b.gravity = Gravity.CENTER
+        b.setPadding(dp(16), dp(9), dp(16), dp(9))
+        val bg = GradientDrawable()
+        bg.cornerRadius = dp(20).toFloat()
+        bg.setColor(if (active) soft else acc)
+        b.background = bg
+        if (!active) b.setOnClickListener { onClick() }
+        row.addView(b)
+        parent.addView(row)
+    }
+
+    private fun buildShop() {
+        val bal = card(L.f("%d punti", Game.pts(this)), L.t("Giorno pulito +10 e più con la serie · chiusura +1 · traguardi bonus. Con Pro i punti sono doppi."), null)
+        val lv = Game.level(this)
+        bal.addView(text(L.f("Livello %d · %s", lv, Game.title(lv)), 13f, acc, true))
+
+        val th = card(L.t("Sfondi dell'app"), "", null)
+        for (t in Game.themes) {
+            val owned = Game.owns(this, t.id)
+            val lockedPro = t.pro && Edition.MONETIZATION && !Entitlements.isPro(this)
+            val inUse = owned && Game.theme(this).id == t.id
+            val label = when {
+                inUse -> L.t("In uso")
+                owned -> L.t("Usa")
+                lockedPro -> L.t("Solo Pro")
+                else -> L.f("Compra · %d", t.cost)
+            }
+            shopRow(th, themeName(t.id), "", label, inUse, t) {
+                if (owned) {
+                    Game.useTheme(this, t.id)
+                    recreate()
+                } else if (lockedPro) {
+                    toast(L.t("Questo sfondo è solo per Pro."))
+                } else if (Game.buyTheme(this, t)) {
+                    Game.useTheme(this, t.id)
+                    recreate()
+                } else {
+                    toast(L.t("Non hai abbastanza punti."))
+                }
+            }
+        }
+
+        val ph = card(L.t("Per il telefono"), "", null)
+        shopRow(
+            ph, L.t("Sfondo del telefono con Argi"), L.t("Sfondo e blocco schermo con la tua serie e il tuo livello."),
+            if (Game.wallpaperOwned(this)) L.t("Imposta ora") else L.f("Compra · %d", Game.WALLPAPER_COST), false, null
+        ) {
+            if (!Game.wallpaperOwned(this) && !Game.buyWallpaper(this)) {
+                toast(L.t("Non hai abbastanza punti."))
+            } else {
+                Thread {
+                    val ok = Game.setWallpaper(this)
+                    runOnUiThread {
+                        toast(if (ok) L.t("Sfondo impostato.") else L.t("Impossibile impostare lo sfondo."))
+                        refreshNow()
+                    }
+                }.start()
+            }
+        }
+
+        val ex = card(L.t("Extra"), "", null)
+        shopRow(ex, L.t("Scudo per la serie"), L.f("Ne hai %d. Salva la serie da un Recupero o da uno sblocco.", Game.shields(this)), L.f("Compra · %d", Game.SHIELD_COST), false, null) {
+            if (Game.buyShield(this)) {
+                toast(L.t("Acquistato!"))
+                mascot.event("shield")
+                refreshNow()
+            } else {
+                toast(L.t("Non hai abbastanza punti."))
+            }
+        }
+        if (Edition.MONETIZATION && !Entitlements.isPro(this)) {
+            shopRow(ex, L.t("Pass 24 h senza pubblicità"), L.t("Il blocco di feed, Reels e Shorts resta attivo per un giorno."), L.f("Compra · %d", Game.PASS_COST), false, null) {
+                if (Game.spend(this, Game.PASS_COST)) {
+                    Entitlements.grantDayPass(this)
+                    toast(L.t("Acquistato!"))
+                    refreshNow()
+                } else {
+                    toast(L.t("Non hai abbastanza punti."))
+                }
+            }
+        }
     }
 
     private fun buildBlocksTab() {
@@ -784,7 +1042,7 @@ class PanelActivity : Activity() {
             })
         }
 
-        if (Monetization.privacyOptionsRequired(this)) {
+        if (Edition.MONETIZATION && Monetization.privacyOptionsRequired(this)) {
             c.addView(btn(L.t("Opzioni privacy per la pubblicità")) { Monetization.showPrivacyOptions(this) })
         }
 

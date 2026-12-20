@@ -111,8 +111,9 @@ class SkyView(c: Context) : View(c) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f
     private var shaders: Array<RadialGradient>? = null
+    private val theme = Game.theme(c)
     private val cols = intArrayOf(
-        Color.parseColor("#8CBFF4FF"), Color.parseColor("#66FFFFFF"), Color.parseColor("#802A6FE0")
+        Color.parseColor("#8CBFF4FF"), Color.parseColor("#66FFFFFF"), (theme.b and 0x00FFFFFF) or 0x80000000.toInt()
     )
     private val n = 16
     private val dx = FloatArray(n)
@@ -144,7 +145,7 @@ class SkyView(c: Context) : View(c) {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         bg.shader = LinearGradient(
             0f, 0f, w * 0.35f, h.toFloat(),
-            intArrayOf(Color.parseColor("#6BD6F8"), Color.parseColor("#2F80ED"), Color.parseColor("#1B4FA8")),
+            intArrayOf(theme.a, theme.b, theme.c),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
         )
         val r = Math.max(w, h) * 0.6f

@@ -45,6 +45,7 @@ class GuardService : AccessibilityService() {
     private var kicks = 0
     private var lastPkg = ""
     private var appSince = 0L
+    private var curPkg = ""
 
     private val ytPkgs = setOf(
         "com.google.android.youtube", "com.google.android.apps.youtube.creator",
@@ -64,6 +65,12 @@ class GuardService : AccessibilityService() {
         "com.kiwibrowser.browser", "com.vivaldi.browser", "com.google.android.googlequicksearchbox",
         "com.android.browser", "mark.via.gp", "com.UCMobile.intl"
     )
+    private val ttTabs = listOf(
+        "Per te", "For You", "Para ti", "Pour toi", "Für dich", "Seguiti", "Following", "Siguiendo",
+        "Abonnements", "Folge ich", "Amici", "Friends", "Amigos", "Amis", "Freunde", "Home", "Inizio",
+        "Inicio", "Accueil", "Startseite", "Esplora", "Discover", "Explorar", "Découvrir", "Entdecken"
+    )
+    private val fbTabs = listOf("Home", "Video", "Reels", "Watch", "Inizio", "Inicio", "Accueil", "Startseite")
     private val urlIds = listOf(
         "url_bar", "url_bar_title", "mozac_browser_toolbar_url_view", "location_bar_edit_text",
         "url_field", "omnibarTextInput", "urlbar", "toolbar_url", "browser_toolbar_url"
@@ -76,9 +83,32 @@ class GuardService : AccessibilityService() {
         }
     }
 
+    private fun watched(p: String) =
+        p in ytPkgs || p in fbPkgs || p in igPkgs || p in ttPkgs || p in browserPkgs
+
+    /**
+     * Controllo periodico: se stai in un'app social o in un browser lo schermo viene riletto anche
+     * quando l'app non manda eventi (un video fermo non ne manda). Fuori da queste app non fa nulla.
+     */
+    private val poller = object : Runnable {
+        override fun run() {
+            val p = curPkg
+            val on = p.isNotEmpty() && watched(p)
+            if (on && ovView == null && Gates.armed(this@GuardService)) {
+                try {
+                    val r = rootInActiveWindow
+                    if (r != null && r.packageName?.toString() == p) handle(p, r)
+                } catch (e: Exception) {
+                }
+            }
+            h.postDelayed(this, if (on) 1_500L else 4_000L)
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         h.post(watchdog)
+        h.post(poller)
     }
 
     override fun onInterrupt() {}
@@ -86,6 +116,7 @@ class GuardService : AccessibilityService() {
     override fun onDestroy() {
         hideDelay()
         h.removeCallbacks(watchdog)
+        h.removeCallbacks(poller)
         super.onDestroy()
     }
 
@@ -125,6 +156,7 @@ class GuardService : AccessibilityService() {
 
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
+        curPkg = pkg
         if (pkg == packageName) {
             lastPkg = ""
             return
@@ -184,9 +216,9 @@ class GuardService : AccessibilityService() {
             return
         }
         if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
-        val settled = SystemClock.uptimeMillis() - appSince > 5_000L
+        val settled = SystemClock.uptimeMillis() - appSince > 1_200L
         if (pkg in igPkgs) {
-            // profilo e pubblicazione liberi; Reels subito, feed dopo 5 secondi
+            // profilo e pubblicazione liberi; Reels subito, feed dopo ~1 secondo
             if (inIgReels(root, pkg)) {
                 kick(L.t("Argina: Reels bloccati"), false)
             } else if (settled && inIgFeed(root, pkg)) {
@@ -195,13 +227,13 @@ class GuardService : AccessibilityService() {
             return
         }
         if (pkg in ttPkgs) {
-            if (settled && selectedTab(root, listOf("Per te", "For You", "Seguiti", "Following", "Home", "Esplora", "Discover"))) {
+            if (settled && selectedTab(root, ttTabs)) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
             return
         }
         if (pkg in fbPkgs) {
-            if (settled && selectedTab(root, listOf("Home", "Video", "Reels", "Watch"))) {
+            if (settled && selectedTab(root, fbTabs)) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
         }
@@ -271,7 +303,8 @@ class GuardService : AccessibilityService() {
         for (id in ids) {
             if (hasId(root, pkg, id)) return true
         }
-        return false
+        // se gli id cambiano: la scheda "Shorts" del menu in basso risulta selezionata
+        return anySelected(root.findAccessibilityNodeInfosByText("Shorts"))
     }
 
     private fun inIgReels(root: AccessibilityNodeInfo, pkg: String): Boolean {
@@ -282,7 +315,7 @@ class GuardService : AccessibilityService() {
         for (id in ids) {
             if (hasId(root, pkg, id)) return true
         }
-        return false
+        return anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/clips_tab"))
     }
 
     private fun inIgFeed(root: AccessibilityNodeInfo, pkg: String): Boolean {
@@ -356,7 +389,7 @@ class GuardService : AccessibilityService() {
         val rootV = FrameLayout(ctx)
         rootV.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#F26BD6F8"), Color.parseColor("#F21B4FA8"))
+            intArrayOf(Color.parseColor("#FF4FB8F2"), Color.parseColor("#FF1B4FA8"))
         )
         rootV.isClickable = true
         val col = LinearLayout(ctx)
@@ -431,7 +464,10 @@ class GuardService : AccessibilityService() {
 
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (cancelled) return
+                    // dopo l'attesa la tolleranza per il feed e' di appena ~2 secondi (il tempo di aprire l'app)
                     seen[pkg] = SystemClock.uptimeMillis()
+                    lastPkg = pkg
+                    appSince = SystemClock.uptimeMillis() + 800L
                     hideDelay()
                 }
             })

@@ -9,10 +9,13 @@ import android.content.Context
  */
 object Edition {
     const val PUBLIC = true
+
+    /** Falso durante i test: niente pubblicita' ne' Pro, tutte le funzioni sono libere. */
+    val MONETIZATION: Boolean = BuildConfig.MONETIZATION
 }
 
 object Entitlements {
-    fun isPro(c: Context): Boolean = Store.b(c, "pro")
+    fun isPro(c: Context): Boolean = !Edition.MONETIZATION || Store.b(c, "pro")
     fun setPro(c: Context, v: Boolean) = Store.setB(c, "pro", v)
 
     fun dayPassUntil(c: Context): Long = Store.l(c, "daypass_until")

@@ -14,6 +14,7 @@ val termsUrl = env("MURO_TERMS_URL", "https://example.com/terms")
 val supportMail = env("MURO_SUPPORT_EMAIL", "support@example.com")
 val skuMonthly = env("MURO_SKU_MONTHLY", "pro_monthly")
 val skuYearly = env("MURO_SKU_YEARLY", "pro_yearly")
+val monetization = env("MURO_MONETIZATION", "false") == "true"
 val keystorePath = System.getenv("MURO_STORE_FILE")?.takeIf { it.isNotBlank() }
 
 android {
@@ -28,6 +29,7 @@ android {
         versionName = env("VERSION_NAME", "1.0.0")
         manifestPlaceholders["admobAppId"] = admobAppId
         buildConfigField("String", "ADMOB_REWARDED", "\"$admobRewarded\"")
+        buildConfigField("boolean", "MONETIZATION", monetization.toString())
         buildConfigField("String", "PRIVACY_URL", "\"$privacyUrl\"")
         buildConfigField("String", "TERMS_URL", "\"$termsUrl\"")
         buildConfigField("String", "SUPPORT_MAIL", "\"$supportMail\"")
