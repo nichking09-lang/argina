@@ -38,7 +38,7 @@ object Widgets {
     }
 
     private fun sig(c: Context): String =
-        listOf(Streak.current(c), Stats.today(c), Stats.total(c), Mascot.moodNow(c).name, L.lang, Game.themeId(c)).joinToString("|")
+        listOf(Streak.current(c), Stats.today(c), Stats.total(c), Argi.exprNow(c).name, L.lang).joinToString("|")
 
     /** Aggiorna i widget solo se qualcosa e' cambiato. Costa poco: si puo' chiamare spesso. */
     fun refreshIfChanged(c: Context) {
@@ -89,7 +89,6 @@ object Widgets {
         val cv = Canvas(bmp)
         val n = Streak.current(ctx)
         val fire = n >= 5
-        val mood = Mascot.moodNow(ctx)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val rr = h * 0.13f
         val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
@@ -98,7 +97,7 @@ object Widgets {
         cv.clipPath(clip)
 
         val cols = if (fire) intArrayOf(Color.parseColor("#FFC107"), Color.parseColor("#FF6A1A"), Color.parseColor("#D92B2B"))
-        else Game.theme(ctx).let { intArrayOf(it.a, it.b, it.c) }
+        else intArrayOf(Color.parseColor("#4FB6FF"), Color.parseColor("#2E8FE8"), Color.parseColor("#1B5FB4"))
         p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), cols, null, Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
@@ -107,29 +106,29 @@ object Widgets {
         p.color = Color.argb(28, 255, 255, 255)
         cv.drawCircle(w * 0.95f, h * 1.05f, h * 0.6f, p)
 
-        val num = if (n >= 1) "🔥 $n" else "🌱 0"
+        val num = "$n"
         val word = if (n == 1) L.t("giorno senza scroll") else L.t("giorni senza scroll")
         val white = Color.WHITE
         val soft = Color.argb(230, 255, 255, 255)
 
+        val ic = if (wide) h * 0.96f else h * 0.60f
+        val st = Argi.still(ctx, Argi.exprNow(ctx))
+        if (st != null) {
+            val x = if (wide) h * 0.04f else w / 2f - ic / 2f
+            val y = h * 0.02f
+            cv.drawBitmap(st, null, RectF(x, y, x + ic, y + ic), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
         if (!wide) {
-            val m = Mascot.bitmap(ctx, mood, 2)
-            val s = h * 0.50f
-            cv.drawBitmap(m, null, RectF((w - s) / 2f, h * 0.03f, (w + s) / 2f, h * 0.03f + s), Paint(Paint.FILTER_BITMAP_FLAG))
             fit(cv, num, w / 2f, h * 0.80f, w * 0.88f, h * 0.27f, white, true, true)
             fit(cv, word, w / 2f, h * 0.93f, w * 0.88f, h * 0.075f, soft, true, false)
         } else {
-            val m = Mascot.bitmap(ctx, mood, 1)
-            val s = h * 0.86f
-            cv.drawBitmap(m, null, RectF(h * 0.05f, h * 0.10f, h * 0.05f + s, h * 0.10f + s), Paint(Paint.FILTER_BITMAP_FLAG))
-            val x0 = h * 0.98f
+            val x0 = h * 1.02f
             val mw = w - x0 - h * 0.08f
             fit(cv, num, x0, h * 0.40f, mw, h * 0.30f, white, false, true)
             fit(cv, word, x0, h * 0.52f, mw, h * 0.09f, soft, false, false)
             p.color = Color.argb(70, 255, 255, 255)
             cv.drawRect(x0, h * 0.58f, x0 + mw, h * 0.585f, p)
-            fit(cv, L.f("%d chiusure oggi", Stats.today(ctx)), x0, h * 0.72f, mw, h * 0.10f, white, false, true)
-            fit(cv, L.f("circa %s risparmiati", Stats.hours(Stats.minutesToday(ctx))), x0, h * 0.82f, mw, h * 0.08f, soft, false, false)
+            fit(cv, L.f("circa %s recuperati oggi", Stats.hours(Stats.minutesToday(ctx))), x0, h * 0.72f, mw, h * 0.10f, white, false, true)
             val r = h * 0.032f
             for (i in 0 until 7) {
                 val cx = x0 + r + i * (r * 2f + h * 0.03f)

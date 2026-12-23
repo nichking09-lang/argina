@@ -39,6 +39,10 @@ class GuardService : AccessibilityService() {
     private var ovView: View? = null
     private var ovPkg = ""
     private var ovAnim: ValueAnimator? = null
+    private var ovFrac = 1f
+    private var ovFull = 0
+    /** Attesa interrotta (cambio scheda): il tempo gia' scorso non si perde. pkg -> (secondi rimasti, quando). */
+    private val pending = HashMap<String, Pair<Long, Long>>()
     private val seen = HashMap<String, Long>()
     private var lastScan = 0L
     private var lastKick = 0L
@@ -218,10 +222,16 @@ class GuardService : AccessibilityService() {
         if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
         val settled = SystemClock.uptimeMillis() - appSince > 1_200L
         if (pkg in igPkgs) {
-            // profilo e pubblicazione liberi; Reels subito, feed dopo ~1 secondo
+            // I profili (griglia di foto) restano liberi. Si chiude appena si apre una foto, un video o un Reel
+            // di un altro profilo. I contenuti del proprio profilo restano liberi.
+            val own = anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/profile_tab"))
+            val onProfile = hasId(root, pkg, "profile_tab_layout") || hasId(root, pkg, "profile_header_container") ||
+                hasId(root, pkg, "row_profile_header")
             if (inIgReels(root, pkg)) {
-                kick(L.t("Argina: Reels bloccati"), false)
-            } else if (settled && inIgFeed(root, pkg)) {
+                if (!own) kick(L.t("Argina: Reels bloccati"), false)
+            } else if (!own && !onProfile && inIgPost(root, pkg)) {
+                kick(L.t("Argina: feed bloccato"), true)
+            } else if (settled && !own && !onProfile && inIgFeed(root, pkg)) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
             return
@@ -297,14 +307,13 @@ class GuardService : AccessibilityService() {
 
     private fun inYtShorts(root: AccessibilityNodeInfo, pkg: String): Boolean {
         val ids = listOf(
-            "reel_recycler", "reel_player_page_container", "reel_watch_fragment_root",
-            "shorts_container", "reel_channel_bar", "reel_dyn_remix"
+            "reel_player_page_container", "reel_watch_fragment_root", "reel_channel_bar", "reel_dyn_remix"
         )
         for (id in ids) {
             if (hasId(root, pkg, id)) return true
         }
-        // se gli id cambiano: la scheda "Shorts" del menu in basso risulta selezionata
-        return anySelected(root.findAccessibilityNodeInfosByText("Shorts"))
+        // le liste di Shorts (home, canale, ricerca) restano libere: si chiude solo il lettore a schermo intero
+        return false
     }
 
     private fun inIgReels(root: AccessibilityNodeInfo, pkg: String): Boolean {
@@ -316,6 +325,18 @@ class GuardService : AccessibilityService() {
             if (hasId(root, pkg, id)) return true
         }
         return anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/clips_tab"))
+    }
+
+    /** Un post (foto o video) aperto a pieno schermo, per esempio da un profilo. */
+    private fun inIgPost(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        val ids = listOf(
+            "row_feed_button_like", "row_feed_view_group_buttons", "row_feed_photo_profile_name",
+            "media_set_row_content_identifier"
+        )
+        for (id in ids) {
+            if (hasId(root, pkg, id)) return true
+        }
+        return false
     }
 
     private fun inIgFeed(root: AccessibilityNodeInfo, pkg: String): Boolean {
@@ -377,7 +398,11 @@ class GuardService : AccessibilityService() {
         return ovView != null
     }
 
-    private fun showDelay(pkg: String, secs: Int) {
+    private fun showDelay(pkg: String, fullSecs: Int) {
+        val sv = pending.remove(pkg)
+        val secs = if (sv != null && SystemClock.uptimeMillis() - sv.second < 10 * 60_000L && sv.first > 0L && sv.first < fullSecs) sv.first.toInt() else fullSecs
+        ovFull = secs
+        ovFrac = 1f
         val label = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         } catch (e: Exception) {
@@ -405,6 +430,9 @@ class GuardService : AccessibilityService() {
             v.gravity = Gravity.CENTER
             return v
         }
+        val ag = ArgiView(ctx)
+        ag.expr = Expr.SUSPICIOUS
+        col.addView(ag, LinearLayout.LayoutParams(Ui.dpi(ctx, 120), Ui.dpi(ctx, 120)))
         col.addView(t(label, 32f, Ui.fg, Ui.thin()))
         val ring = RingView(ctx)
         val rl = LinearLayout.LayoutParams(Ui.dpi(ctx, 240), Ui.dpi(ctx, 240))
@@ -418,7 +446,8 @@ class GuardService : AccessibilityService() {
         cancel.setPadding(Ui.dpi(ctx, 40), Ui.dpi(ctx, 14), Ui.dpi(ctx, 46), Ui.dpi(ctx, 14))
         cancel.background = CutDrawable(Ui.glassSky, Ui.glassEdge, Ui.dpi(ctx, 10).toFloat())
         cancel.setOnClickListener {
-            hideDelay()
+            pending.remove(pkg)
+            hideDelay(false)
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
         val cl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -453,6 +482,7 @@ class GuardService : AccessibilityService() {
             interpolator = LinearInterpolator()
             addUpdateListener {
                 val f = it.animatedValue as Float
+                ovFrac = f
                 ring.fraction = f
                 ring.big = Math.max(1, Math.ceil((f * secs).toDouble()).toInt()).toString()
             }
@@ -468,14 +498,19 @@ class GuardService : AccessibilityService() {
                     seen[pkg] = SystemClock.uptimeMillis()
                     lastPkg = pkg
                     appSince = SystemClock.uptimeMillis() + 800L
-                    hideDelay()
+                    pending.remove(pkg)
+                    hideDelay(false)
                 }
             })
             start()
         }
     }
 
-    private fun hideDelay() {
+    private fun hideDelay(keep: Boolean = true) {
+        if (keep && ovAnim != null && ovPkg.isNotEmpty()) {
+            val left = Math.ceil((ovFrac * ovFull).toDouble()).toLong()
+            if (left > 0L) pending[ovPkg] = Pair(left, SystemClock.uptimeMillis())
+        }
         ovAnim?.cancel()
         ovAnim = null
         val v = ovView ?: return

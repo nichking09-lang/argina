@@ -111,7 +111,7 @@ class SkyView(c: Context) : View(c) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f
     private var shaders: Array<RadialGradient>? = null
-    private val theme = Game.theme(c)
+    private val theme = object { val a = Color.parseColor("#6BD6F8"); val b = Color.parseColor("#2F80ED"); val c = Color.parseColor("#1B4FA8") }
     private val cols = intArrayOf(
         Color.parseColor("#8CBFF4FF"), Color.parseColor("#66FFFFFF"), (theme.b and 0x00FFFFFF) or 0x80000000.toInt()
     )
@@ -387,7 +387,7 @@ class RingView(c: Context) : View(c) {
         arc.shader = if (onLight)
             LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Ui.azure2, Ui.deep, Shader.TileMode.CLAMP)
         else
-            LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.WHITE, Color.parseColor("#BDEBFF"), Shader.TileMode.CLAMP)
+            LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Kit.blue, Kit.mint, Shader.TileMode.CLAMP)
         txt.textSize = Math.min(w, h) * 0.34f
         sub.textSize = Math.min(w, h) * 0.075f
     }

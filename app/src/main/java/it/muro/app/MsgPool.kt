@@ -141,11 +141,11 @@ object MsgPool {
             "Stai ancora sveglio? Respira, spegni lo schermo, riposa."
         ),
         stats = listOf(
-            "Oggi ti ho protetto {c} volte. Circa {min} minuti tornati a te.",
-            "{c} chiusure oggi: Argi lavora, tu vivi.",
-            "Da quando ci sei: {t} chiusure. Una marea di tempo recuperato.",
-            "{t} volte hai evitato lo scroll. Non è poco.",
-            "Oggi {c} tentazioni respinte. Bel lavoro di squadra."
+            "Oggi ti ho protetto: circa {min} minuti tornati a te.",
+            "Argi fa la guardia: tu pensa a vivere.",
+            "Da quando ci sei hai recuperato una marea di tempo.",
+            "Ogni feed evitato è tempo che torna a te.",
+            "Oggi niente scroll infinito. Bel lavoro di squadra."
         )
     )
 
@@ -270,11 +270,11 @@ object MsgPool {
             "Still awake? Breathe, turn off the screen, rest."
         ),
         stats = listOf(
-            "Today I protected you {c} times. About {min} minutes back to you.",
-            "{c} closures today: Argi works, you live.",
-            "Since you started: {t} closures. A lot of time won back.",
-            "{t} times you avoided the scroll. That's not small.",
-            "Today {c} temptations turned away. Nice teamwork."
+            "Today I protected you: about {min} minutes back to you.",
+            "Argi keeps watch: you just live.",
+            "Since you started you've won back a lot of time.",
+            "Every feed you skip is time back to you.",
+            "No endless scrolling today. Nice teamwork."
         )
     )
 }

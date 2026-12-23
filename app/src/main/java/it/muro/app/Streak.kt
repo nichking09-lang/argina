@@ -46,13 +46,32 @@ object Streak {
         var d = last + 1
         while (d < t) {
             n = if (dirty == d) 0L else n + 1
-            if (dirty != d) Game.earn(c, 10 + Math.min(n.toInt(), 10))
+            if (dirty != d) {
+                Game.earn(c, 10 + Math.min(n.toInt(), 10))
+                addHist(c, d)
+            }
             d++
         }
         Store.setL(c, "st_n", n)
         Store.setL(c, "st_last", t - 1)
         val shown = current(c)
         if (shown > Store.l(c, "st_best")) Store.setL(c, "st_best", shown.toLong())
+    }
+
+    private fun addHist(c: Context, d: Long) {
+        val old = Store.s(c, "st_hist", "")
+        val l = old.split(',').filter { it.isNotEmpty() }.takeLast(200).toMutableList()
+        l.add(d.toString())
+        Store.setS(c, "st_hist", l.joinToString(","))
+    }
+
+    /** Giorni puliti passati e quelli della serie in corso, per il calendario. */
+    fun days(c: Context): Set<Long> {
+        val set = HashSet<Long>()
+        for (x in Store.s(c, "st_hist", "").split(',')) x.toLongOrNull()?.let { set.add(it) }
+        val n = current(c)
+        for (k in 0 until n) set.add(today() - k)
+        return set
     }
 
     /** Giorni di fila mostrati (oggi compreso, se non l'hai ancora rotta). */
