@@ -158,7 +158,7 @@ class ArgiView(private val ctx: Context) : View(ctx) {
                 invalidate()
             }
         }
-    private var flash: Expr? = null
+    private var flashE: Expr? = null
     private var blink = 0
     private var px = 0f
     private var py = 0f
@@ -196,7 +196,7 @@ class ArgiView(private val ctx: Context) : View(ctx) {
         }
     }
 
-    private fun current(): Expr = flash ?: expr
+    private fun current(): Expr = flashE ?: expr
 
     private fun moveTo(tx: Float, ty: Float) {
         anim?.cancel()
@@ -215,13 +215,13 @@ class ArgiView(private val ctx: Context) : View(ctx) {
     }
 
     private val clear = Runnable {
-        flash = null
+        flashE = null
         invalidate()
     }
 
     /** Reazione breve: espressione temporanea e un piccolo saltello. */
     fun flash(e: Expr, ms: Long) {
-        flash = e
+        flashE = e
         invalidate()
         animate().cancel()
         animate().scaleY(0.94f).scaleX(1.04f).setDuration(90L).withEndAction {
@@ -274,20 +274,21 @@ class ArgiView(private val ctx: Context) : View(ctx) {
         cv.save()
         cv.translate((width - s) / 2f, height - s)
         if (expr == Expr.FIRE) {
-            val b = Art.pose(ctx, if (flash != null) "p25" else "p23")
+            val b = Art.pose(ctx, if (flashE != null) "p25" else "p23")
             if (b != null) cv.drawBitmap(b, null, RectF(0f, 0f, s, s), paint)
         } else {
             val body = Art.face(ctx, "CORPO-SENZA-FACCIA")
             if (body != null) {
                 val k = s / body.width
                 cv.scale(k, k)
-                if (tmp == null || tmp!!.width != body.width) tmp = Bitmap.createBitmap(body.width, body.height, Bitmap.Config.ARGB_8888)
+                var tb = tmp
+                if (tb == null || tb.width != body.width) { tb = Bitmap.createBitmap(body.width, body.height, Bitmap.Config.ARGB_8888); tmp = tb }
                 val eyeName = when (blink) {
                     1 -> "semichiuso"
                     2 -> "sonno"
                     else -> Argi.eyeOf(e)
                 }
-                Argi.draw(ctx, cv, e, eyeName, Argi.pupilsOf(e) && blink != 2, px, py, paint, atop, tmp)
+                Argi.draw(ctx, cv, e, eyeName, Argi.pupilsOf(e) && blink != 2, px, py, paint, atop, tb)
             }
         }
         cv.restore()
