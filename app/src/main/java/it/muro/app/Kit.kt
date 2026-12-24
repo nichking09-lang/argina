@@ -208,13 +208,13 @@ class BarView(c: Context) : View(c) {
         val w = width.toFloat()
         val h = height.toFloat()
         p.color = back
-        cv.drawRoundRect(0f, 0f, w, h, h / 2f, p)
+        cv.drawRoundRect(RectF(0f, 0f, w, h), h / 2f, h / 2f, p)
         if (frac > 0f) {
             p.color = color
             val fw = Math.max(h, w * frac)
-            cv.drawRoundRect(0f, 0f, fw, h, h / 2f, p)
+            cv.drawRoundRect(RectF(0f, 0f, fw, h), h / 2f, h / 2f, p)
             p.color = Color.argb(70, 255, 255, 255)
-            cv.drawRoundRect(h * 0.3f, h * 0.18f, Math.max(h * 0.7f, fw - h * 0.3f), h * 0.42f, h * 0.2f, p)
+            cv.drawRoundRect(RectF(h * 0.3f, h * 0.18f, Math.max(h * 0.7f, fw - h * 0.3f), h * 0.42f), h * 0.2f, h * 0.2f, p)
         }
     }
 }
