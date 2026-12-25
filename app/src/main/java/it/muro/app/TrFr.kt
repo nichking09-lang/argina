@@ -2,6 +2,16 @@ package it.muro.app
 
 object TrFr {
     val m: Map<String, String> = mapOf(
+        "Ho capito" to "Compris",
+        "Cos'è uno Scudo?" to "C'est quoi un Bouclier ?",
+        "Lo Scudo protegge la tua serie di giorni." to "Le Bouclier protège ta série de jours.",
+        "Esempio: hai 20 giorni di serie e un giorno usi un Recupero per guardare i feed. Di solito la serie tornerebbe a zero." to "Exemple : tu as 20 jours de série et un jour tu utilises une Récupération pour voir les feeds. Normalement la série retomberait à zéro.",
+        "Se hai uno Scudo, Argina lo usa al posto tuo: la serie resta a 20 e lo Scudo sparisce. Se non ne hai, la serie riparte da zero." to "Si tu as un Bouclier, Argina l'utilise pour toi : la série reste à 20 et le Bouclier disparaît. Sinon, la série repart de zéro.",
+        "Ne hai %d. Ogni Scudo si compra con %d punti nella sezione Premi." to "Tu en as %d. Chaque Bouclier coûte %d points dans la section Prix.",
+        "Cos'è il Gettone Tempo?" to "C'est quoi le Jeton Temps ?",
+        "È un premio che compri con %d punti: ottieni %d minuti in cui feed e Reels sono liberi, senza aspettare." to "C'est un prix que tu achètes avec %d points : tu obtiens %d minutes de feeds et Reels libres, sans attendre.",
+        "Puoi usarne uno solo al giorno. Non rompe la serie, perché i minuti te li sei guadagnati." to "Tu ne peux en utiliser qu'un par jour. Ça ne casse pas ta série, car tu as mérité ces minutes.",
+        "Tocca per capire a cosa serve" to "Touche pour comprendre à quoi ça sert",
         "%d punti e il livello %d" to "%d points et le niveau %d",
         "4 ore o più" to "4 heures ou plus",
         "Argi non ti giudica. Ma sarebbe un peccato fermarsi adesso." to "Argi ne te juge pas. Mais ce serait dommage de s'arrêter maintenant.",

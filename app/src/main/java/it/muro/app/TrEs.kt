@@ -2,6 +2,16 @@ package it.muro.app
 
 object TrEs {
     val m: Map<String, String> = mapOf(
+        "Ho capito" to "Entendido",
+        "Cos'è uno Scudo?" to "¿Qué es un Escudo?",
+        "Lo Scudo protegge la tua serie di giorni." to "El Escudo protege tu racha de días.",
+        "Esempio: hai 20 giorni di serie e un giorno usi un Recupero per guardare i feed. Di solito la serie tornerebbe a zero." to "Ejemplo: tienes 20 días de racha y un día usas una Recuperación para ver los feeds. Normalmente la racha volvería a cero.",
+        "Se hai uno Scudo, Argina lo usa al posto tuo: la serie resta a 20 e lo Scudo sparisce. Se non ne hai, la serie riparte da zero." to "Si tienes un Escudo, Argina lo usa por ti: la racha se queda en 20 y el Escudo desaparece. Si no tienes, la racha empieza de cero.",
+        "Ne hai %d. Ogni Scudo si compra con %d punti nella sezione Premi." to "Tienes %d. Cada Escudo cuesta %d puntos en la sección Premios.",
+        "Cos'è il Gettone Tempo?" to "¿Qué es la Ficha de Tiempo?",
+        "È un premio che compri con %d punti: ottieni %d minuti in cui feed e Reels sono liberi, senza aspettare." to "Es un premio que compras con %d puntos: obtienes %d minutos con feeds y Reels libres, sin esperar.",
+        "Puoi usarne uno solo al giorno. Non rompe la serie, perché i minuti te li sei guadagnati." to "Solo puedes usar una al día. No rompe la racha, porque te has ganado esos minutos.",
+        "Tocca per capire a cosa serve" to "Toca para ver para qué sirve",
         "%d punti e il livello %d" to "%d puntos y el nivel %d",
         "4 ore o più" to "4 horas o más",
         "Argi non ti giudica. Ma sarebbe un peccato fermarsi adesso." to "Argi no te juzga. Pero sería una pena parar ahora.",

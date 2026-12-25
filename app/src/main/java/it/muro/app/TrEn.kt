@@ -2,6 +2,16 @@ package it.muro.app
 
 object TrEn {
     val m: Map<String, String> = mapOf(
+        "Ho capito" to "Got it",
+        "Cos'è uno Scudo?" to "What is a Shield?",
+        "Lo Scudo protegge la tua serie di giorni." to "A Shield protects your streak of days.",
+        "Esempio: hai 20 giorni di serie e un giorno usi un Recupero per guardare i feed. Di solito la serie tornerebbe a zero." to "Example: you have a 20-day streak and one day you use a Recovery to watch feeds. Normally the streak would drop to zero.",
+        "Se hai uno Scudo, Argina lo usa al posto tuo: la serie resta a 20 e lo Scudo sparisce. Se non ne hai, la serie riparte da zero." to "If you have a Shield, Argina uses it for you: the streak stays at 20 and the Shield is gone. If you have none, the streak restarts from zero.",
+        "Ne hai %d. Ogni Scudo si compra con %d punti nella sezione Premi." to "You have %d. Each Shield costs %d points in the Prizes section.",
+        "Cos'è il Gettone Tempo?" to "What is the Time Token?",
+        "È un premio che compri con %d punti: ottieni %d minuti in cui feed e Reels sono liberi, senza aspettare." to "It's a prize you buy with %d points: you get %d minutes in which feeds and Reels are free, no waiting.",
+        "Puoi usarne uno solo al giorno. Non rompe la serie, perché i minuti te li sei guadagnati." to "You can use only one a day. It doesn't break your streak, because you earned those minutes.",
+        "Tocca per capire a cosa serve" to "Tap to see what it's for",
         "%d punti e il livello %d" to "%d points and level %d",
         "4 ore o più" to "4 hours or more",
         "Argi non ti giudica. Ma sarebbe un peccato fermarsi adesso." to "Argi won't judge you. But it would be a shame to stop now.",

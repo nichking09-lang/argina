@@ -2,6 +2,16 @@ package it.muro.app
 
 object TrDe {
     val m: Map<String, String> = mapOf(
+        "Ho capito" to "Verstanden",
+        "Cos'è uno Scudo?" to "Was ist ein Schild?",
+        "Lo Scudo protegge la tua serie di giorni." to "Der Schild schützt deine Tagesserie.",
+        "Esempio: hai 20 giorni di serie e un giorno usi un Recupero per guardare i feed. Di solito la serie tornerebbe a zero." to "Beispiel: Du hast 20 Tage Serie und nutzt eines Tages ein Recovery für die Feeds. Normalerweise würde die Serie auf null fallen.",
+        "Se hai uno Scudo, Argina lo usa al posto tuo: la serie resta a 20 e lo Scudo sparisce. Se non ne hai, la serie riparte da zero." to "Wenn du einen Schild hast, nutzt Argina ihn für dich: Die Serie bleibt bei 20 und der Schild ist weg. Ohne Schild beginnt sie bei null.",
+        "Ne hai %d. Ogni Scudo si compra con %d punti nella sezione Premi." to "Du hast %d. Jeder Schild kostet %d Punkte im Bereich Preise.",
+        "Cos'è il Gettone Tempo?" to "Was ist das Zeit-Token?",
+        "È un premio che compri con %d punti: ottieni %d minuti in cui feed e Reels sono liberi, senza aspettare." to "Ein Preis für %d Punkte: Du bekommst %d Minuten freie Feeds und Reels, ohne Wartezeit.",
+        "Puoi usarne uno solo al giorno. Non rompe la serie, perché i minuti te li sei guadagnati." to "Nur eines pro Tag. Es unterbricht die Serie nicht, denn die Minuten hast du dir verdient.",
+        "Tocca per capire a cosa serve" to "Tippen, um den Nutzen zu sehen",
         "%d punti e il livello %d" to "%d Punkte und Level %d",
         "4 ore o più" to "4 Stunden oder mehr",
         "Argi non ti giudica. Ma sarebbe un peccato fermarsi adesso." to "Argi urteilt nicht. Aber es wäre schade, jetzt aufzuhören.",

@@ -2,6 +2,8 @@ package it.muro.app
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
@@ -434,5 +436,66 @@ class ArtView(c: Context, private val res: Int, dimmed: Boolean = false) : View(
         val x = (width - s) / 2f
         val y = (height - s) / 2f
         cv.drawBitmap(b, null, RectF(x, y, x + s, y + s), p)
+    }
+}
+
+
+/** Linee di vento sottili che scorrono lente sullo sfondo: movimento morbido, niente di invadente. */
+class WindView(c: Context) : View(c) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val n = 9
+    private val ph = FloatArray(n)
+    private val yy = FloatArray(n)
+    private val sp = FloatArray(n)
+    private val ln = FloatArray(n)
+    private var last = 0L
+    private var running = false
+
+    init {
+        val r = java.util.Random(7)
+        for (i in 0 until n) {
+            ph[i] = r.nextFloat()
+            yy[i] = 0.06f + 0.88f * (i + r.nextFloat() * 0.6f) / n
+            sp[i] = 0.018f + r.nextFloat() * 0.03f
+            ln[i] = 0.35f + r.nextFloat() * 0.35f
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        running = true
+        last = 0L
+        postInvalidateOnAnimation()
+    }
+
+    override fun onDetachedFromWindow() {
+        running = false
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val dt = if (last == 0L) 0f else Math.min(64L, now - last) / 1000f
+        last = now
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val d = resources.displayMetrics.density
+        for (i in 0 until n) {
+            ph[i] = (ph[i] + sp[i] * dt) % 1.4f
+            val len = w * ln[i]
+            val x = w * 1.2f - ph[i] / 1.4f * (w * 1.2f + len * 2f) - 0f
+            val y = h * yy[i]
+            val a = if (i % 2 == 0) 34 else 22
+            paint.strokeWidth = (1.6f + (i % 3) * 0.8f) * d
+            paint.shader = LinearGradient(x, y, x + len, y, intArrayOf(Color.argb(0, 63, 169, 245), Color.argb(a, 63, 169, 245), Color.argb(0, 63, 169, 245)), null, Shader.TileMode.CLAMP)
+            path.reset()
+            path.moveTo(x, y)
+            path.cubicTo(x + len * 0.3f, y - 10f * d, x + len * 0.6f, y + 10f * d, x + len, y - 2f * d)
+            cv.drawPath(path, paint)
+        }
+        if (running) postInvalidateOnAnimation()
     }
 }

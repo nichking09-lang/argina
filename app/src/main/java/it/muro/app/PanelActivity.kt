@@ -178,7 +178,7 @@ class PanelActivity : Activity() {
         topBar.addView(statItem(Ic.COIN, Kit.gold, Kit.goldLip, tvPts) {
             toast(L.f("%d punti", Game.pts(this)))
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        topBar.addView(statItem(Ic.SHIELD, Kit.blue, Color.WHITE, tvShield) { openStreak() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topBar.addView(statItem(Ic.SHIELD, Kit.blue, Color.WHITE, tvShield) { explainShield() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         topBar.visibility = View.GONE
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -189,7 +189,10 @@ class PanelActivity : Activity() {
         dyn.orientation = LinearLayout.VERTICAL
         dyn.setPadding(dp(16), dp(8), dp(16), dp(24))
         sv.addView(dyn, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val stage = FrameLayout(this)
+        stage.addView(sv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        stage.addView(WindView(this), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         navBox = LinearLayout(this)
         navBox.orientation = LinearLayout.VERTICAL
@@ -361,6 +364,28 @@ class PanelActivity : Activity() {
     }
 
     private var celebrating = false
+
+    private fun explain(title: String, msg: String) {
+        AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+            .setTitle(title)
+            .setMessage(msg)
+            .setPositiveButton(L.t("Ho capito"), null)
+            .show()
+    }
+
+    private fun explainShield() {
+        explain(L.t("Cos'è uno Scudo?"),
+            L.t("Lo Scudo protegge la tua serie di giorni.") + "\n\n" +
+            L.t("Esempio: hai 20 giorni di serie e un giorno usi un Recupero per guardare i feed. Di solito la serie tornerebbe a zero.") + "\n\n" +
+            L.t("Se hai uno Scudo, Argina lo usa al posto tuo: la serie resta a 20 e lo Scudo sparisce. Se non ne hai, la serie riparte da zero.") + "\n\n" +
+            L.f("Ne hai %d. Ogni Scudo si compra con %d punti nella sezione Premi.", Game.shields(this), Game.SHIELD_COST))
+    }
+
+    private fun explainToken() {
+        explain(L.t("Cos'è il Gettone Tempo?"),
+            L.f("È un premio che compri con %d punti: ottieni %d minuti in cui feed e Reels sono liberi, senza aspettare.", Game.TOKEN_COST, Game.TOKEN_MIN) + "\n\n" +
+            L.t("Puoi usarne uno solo al giorno. Non rompe la serie, perché i minuti te li sei guadagnati."))
+    }
 
     private var askingBl = false
 
@@ -1055,7 +1080,7 @@ class PanelActivity : Activity() {
         }
     }
 
-    private fun shopRow(parent: LinearLayout, res: Int, title: String, desc: String, cost: Int, enabled: Boolean, note: String, onBuy: () -> Unit) {
+    private fun shopRow(parent: LinearLayout, res: Int, title: String, desc: String, cost: Int, enabled: Boolean, note: String, info: () -> Unit, onBuy: () -> Unit) {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
@@ -1067,6 +1092,8 @@ class PanelActivity : Activity() {
         col.addView(text(title, 15f, fg, true))
         col.addView(text(desc, 12.5f, dim).also { it.setPadding(0, dp(3), 0, 0) })
         if (note.isNotEmpty()) col.addView(text(note, 12f, Kit.goldLip, true).also { it.setPadding(0, dp(3), 0, 0) })
+        col.addView(text(L.t("Tocca per capire a cosa serve"), 12f, Kit.blue, true).also { it.setPadding(0, dp(3), 0, 0) })
+        col.setOnClickListener { info() }
         r.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val b = Kit.button(this, L.f("Prendi · %d", cost), if (enabled) Kit.Style.GOLD else Kit.Style.OUTLINE) { onBuy() }
         b.textSize = 12f
@@ -1080,7 +1107,7 @@ class PanelActivity : Activity() {
         val tokenBusy = Gates.tokenUsedToday(this) || Gates.tokenActive(this)
         val pts = Game.pts(this)
         shopRow(c, R.drawable.ai_shield, L.t("Scudo"), L.t("Salva la tua serie se un giorno usi un Recupero. Lo tieni finché serve."), Game.SHIELD_COST,
-            pts >= Game.SHIELD_COST, L.f("Ne hai: %d", Game.shields(this))) {
+            pts >= Game.SHIELD_COST, L.f("Ne hai: %d", Game.shields(this)), { explainShield() }) {
             if (Game.buyShield(this)) {
                 toast(L.t("Scudo aggiunto!"))
                 refreshNow()
@@ -1090,7 +1117,7 @@ class PanelActivity : Activity() {
         d.setBackgroundColor(Kit.border)
         c.addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
         shopRow(c, R.drawable.ai_star, L.f("Gettone Tempo · %d minuti", Game.TOKEN_MIN), L.t("Dieci minuti di feed liberi, guadagnati da te. Un solo gettone al giorno."), Game.TOKEN_COST,
-            pts >= Game.TOKEN_COST && !tokenBusy, if (Gates.tokenActive(this)) L.t("Attivo adesso") else if (tokenBusy) L.t("Già usato oggi") else "") {
+            pts >= Game.TOKEN_COST && !tokenBusy, if (Gates.tokenActive(this)) L.t("Attivo adesso") else if (tokenBusy) L.t("Già usato oggi") else "", { explainToken() }) {
             if (Gates.tokenUsedToday(this)) toast(L.t("Hai già preso il gettone oggi"))
             else if (Game.buyToken(this)) {
                 toast(L.f("Gettone attivo: %d minuti liberi", Game.TOKEN_MIN))

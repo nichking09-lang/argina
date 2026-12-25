@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -18,7 +21,7 @@ import android.view.View
 object Art {
     private val data = HashMap<String, ByteArray>()
     private val index = HashMap<String, HashMap<String, IntArray>>()
-    private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) {
+    private val cache = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
@@ -134,7 +137,7 @@ object Argi {
                 // strato isolato: la pupilla resta dentro la forma dell'occhio (vale anche con l'accelerazione hardware)
                 val sc = cv.saveLayer(0f, 0f, body.width.toFloat(), body.height.toFloat(), null)
                 cv.drawBitmap(eye, 0f, 0f, p)
-                cv.drawBitmap(pu, 15f * px, 11f * py, atop)
+                cv.drawBitmap(pu, 15f * px * (body.width / 512f), 11f * py * (body.width / 512f), atop)
                 cv.restoreToCount(sc)
             } else {
                 cv.drawBitmap(eye, 0f, 0f, p)
@@ -268,9 +271,22 @@ class ArgiView(private val ctx: Context) : View(ctx) {
         return true
     }
 
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     override fun onDraw(cv: Canvas) {
         val e = current()
         val s = Math.min(width, height).toFloat()
+        // ombra morbida a terra sotto Argi
+        val sw = s * 0.34f
+        val scx = width / 2f
+        val scy = height - s * 0.045f
+        shadowPaint.shader = RadialGradient(scx, scy, sw, Color.argb(64, 20, 50, 90), Color.argb(0, 20, 50, 90), Shader.TileMode.CLAMP)
+        cv.save()
+        cv.translate(0f, scy)
+        cv.scale(1f, 0.16f)
+        cv.translate(0f, -scy)
+        cv.drawCircle(scx, scy, sw, shadowPaint)
+        cv.restore()
         cv.save()
         cv.translate((width - s) / 2f, height - s)
         if (expr == Expr.FIRE) {
