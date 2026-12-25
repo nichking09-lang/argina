@@ -96,7 +96,12 @@ object Gates {
     fun armed(c: Context) = Store.b(c, "armed")
 
     /** Feed e Reels si vedono solo durante un recupero. */
-    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE
+    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE || tokenActive(c)
+
+    /** Gettone Tempo: minuti di visione guadagnati con i punti. */
+    fun tokenActive(c: Context): Boolean = System.currentTimeMillis() < Store.l(c, "tk_until")
+    fun tokenLeftMs(c: Context): Long = Math.max(0L, Store.l(c, "tk_until") - System.currentTimeMillis())
+    fun tokenUsedToday(c: Context): Boolean = Store.l(c, "tk_day", -1L) == LocalDate.now().toEpochDay()
 
     fun unlockActive(c: Context) = unlock.state(c) == GState.ACTIVE
 

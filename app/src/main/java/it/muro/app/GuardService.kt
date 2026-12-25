@@ -36,6 +36,14 @@ class GuardService : AccessibilityService() {
     }
 
     private val h = Handler(Looper.getMainLooper())
+    private val rescan = Runnable {
+        try {
+            val r = rootInActiveWindow
+            val p = r?.packageName?.toString()
+            if (r != null && p != null && p != packageName) handle(p, r)
+        } catch (e: Exception) {
+        }
+    }
     private var ovView: View? = null
     private var ovPkg = ""
     private var ovAnim: ValueAnimator? = null
@@ -220,18 +228,25 @@ class GuardService : AccessibilityService() {
             return
         }
         if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
-        val settled = SystemClock.uptimeMillis() - appSince > 1_200L
+        val settled = SystemClock.uptimeMillis() - appSince > 2_600L
+        if (!settled) {
+            // pausa all'ingresso: per ~2,5 secondi non si chiude nulla, poi si ricontrolla la schermata
+            h.removeCallbacks(rescan)
+            h.postDelayed(rescan, 2_700L)
+            return
+        }
         if (pkg in igPkgs) {
             // I profili (griglia di foto) restano liberi. Si chiude appena si apre una foto, un video o un Reel
             // di un altro profilo. I contenuti del proprio profilo restano liberi.
-            val own = anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/profile_tab"))
-            val onProfile = hasId(root, pkg, "profile_tab_layout") || hasId(root, pkg, "profile_header_container") ||
-                hasId(root, pkg, "row_profile_header")
+            val feedSel = inIgFeed(root, pkg)
+            val own = anySelected(root.findAccessibilityNodeInfosByViewId("$pkg:id/profile_tab")) && !feedSel
+            val onProfile = visId(root, pkg, "profile_tab_layout") || visId(root, pkg, "profile_header_container") ||
+                visId(root, pkg, "row_profile_header")
             if (inIgReels(root, pkg)) {
                 if (!own) kick(L.t("Argina: Reels bloccati"), false)
             } else if (!own && !onProfile && inIgPost(root, pkg)) {
                 kick(L.t("Argina: feed bloccato"), true)
-            } else if (settled && !own && !onProfile && inIgFeed(root, pkg)) {
+            } else if (!own && !onProfile && feedSel) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
             return
@@ -297,6 +312,16 @@ class GuardService : AccessibilityService() {
         return l != null && l.isNotEmpty()
     }
 
+    /** Come hasId, ma solo se la vista e' davvero visibile (Instagram tiene in memoria le schede che non si vedono). */
+    private fun visId(root: AccessibilityNodeInfo, pkg: String, id: String): Boolean {
+        val l = root.findAccessibilityNodeInfosByViewId("$pkg:id/$id")
+        if (l == null) return false
+        for (n in l) {
+            if (n.isVisibleToUser) return true
+        }
+        return false
+    }
+
     private fun anySelected(l: List<AccessibilityNodeInfo>?): Boolean {
         if (l == null) return false
         for (n in l) {
@@ -334,7 +359,7 @@ class GuardService : AccessibilityService() {
             "media_set_row_content_identifier"
         )
         for (id in ids) {
-            if (hasId(root, pkg, id)) return true
+            if (visId(root, pkg, id)) return true
         }
         return false
     }

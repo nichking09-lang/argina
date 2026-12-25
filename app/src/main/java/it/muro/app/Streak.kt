@@ -46,6 +46,7 @@ object Streak {
         var d = last + 1
         while (d < t) {
             n = if (dirty == d) 0L else n + 1
+            Stats.addDay(c, dirty != d)
             if (dirty != d) {
                 Game.earn(c, 10 + Math.min(n.toInt(), 10))
                 addHist(c, d)
@@ -81,7 +82,7 @@ object Streak {
         return Store.l(c, "st_n").toInt() + 1
     }
 
-    private val steps = intArrayOf(3, 7, 14, 30, 60, 100, 365)
+    val steps = intArrayOf(3, 7, 14, 30, 60, 100, 150, 200, 250, 300, 365)
 
     /** Traguardo raggiunto e non ancora festeggiato (0 se nessuno). */
     fun pendingMilestone(c: Context): Int {
@@ -92,9 +93,26 @@ object Streak {
         return hit
     }
 
+    /** Punti totali e scudi dei traguardi appena raggiunti (per mostrarli nella festa). */
+    fun rewardSum(c: Context, n: Int): IntArray {
+        val done = Store.l(c, "st_cel").toInt()
+        var pts = 0
+        var sh = 0
+        for (s in steps) if (s > done && s <= n) {
+            pts += Game.bonusFor(s)
+            sh += Game.shieldsFor(s)
+        }
+        return intArrayOf(pts, sh)
+    }
+
     fun celebrated(c: Context, n: Int) {
+        val done = Store.l(c, "st_cel").toInt()
         Store.setL(c, "st_cel", n.toLong())
-        Game.earn(c, Game.bonusFor(n))
+        for (s in steps) if (s > done && s <= n) {
+            Game.earn(c, Game.bonusFor(s))
+            val k = Game.shieldsFor(s)
+            if (k > 0) Game.addShields(c, k)
+        }
     }
 
     fun best(c: Context): Int = Math.max(Store.l(c, "st_best").toInt(), current(c))

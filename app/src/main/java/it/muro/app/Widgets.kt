@@ -21,10 +21,18 @@ class StreakWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         Widgets.updateAll(context)
     }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: android.os.Bundle) {
+        Widgets.updateAll(context)
+    }
 }
 
 class StatsWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        Widgets.updateAll(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: android.os.Bundle) {
         Widgets.updateAll(context)
     }
 }
@@ -38,7 +46,7 @@ object Widgets {
     }
 
     private fun sig(c: Context): String =
-        listOf(Streak.current(c), Stats.today(c), Stats.total(c), Argi.exprNow(c).name, L.lang).joinToString("|")
+        listOf(Streak.current(c), Stats.today(c), Stats.minutesToday(c), Game.level(c), Game.shields(c), Argi.exprNow(c).name, L.lang).joinToString("|")
 
     /** Aggiorna i widget solo se qualcosa e' cambiato. Costa poco: si puo' chiamare spesso. */
     fun refreshIfChanged(c: Context) {
@@ -52,6 +60,30 @@ object Widgets {
         }
     }
 
+    /** Dimensione reale del widget in pixel: si disegna a quella misura, cosi' non viene mai schiacciato. */
+    private fun sizeOf(ctx: Context, mgr: AppWidgetManager, id: Int, defW: Int, defH: Int): IntArray {
+        var w = defW
+        var h = defH
+        try {
+            val o = mgr.getAppWidgetOptions(id)
+            val d = ctx.resources.displayMetrics.density
+            val mw = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val mh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            if (mw > 0 && mh > 0) {
+                w = (mw * d).toInt()
+                h = (mh * d).toInt()
+            }
+        } catch (e: Exception) {
+        }
+        val big = Math.max(w, h)
+        if (big > 900) {
+            val k = 900f / big
+            w = (w * k).toInt()
+            h = (h * k).toInt()
+        }
+        return intArrayOf(Math.max(w, 200), Math.max(h, 200))
+    }
+
     fun updateAll(c: Context) {
         try {
             val ctx = c.applicationContext
@@ -59,13 +91,15 @@ object Widgets {
             val mgr = AppWidgetManager.getInstance(ctx)
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, StreakWidget::class.java))) {
                 val v = RemoteViews(ctx.packageName, R.layout.widget_streak)
-                v.setImageViewBitmap(R.id.art, art(ctx, 420, 420, false))
+                val sz = sizeOf(ctx, mgr, id, 420, 420)
+                v.setImageViewBitmap(R.id.art, art(ctx, sz[0], sz[1], false))
                 v.setOnClickPendingIntent(R.id.root, open(ctx))
                 mgr.updateAppWidget(id, v)
             }
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, StatsWidget::class.java))) {
                 val v = RemoteViews(ctx.packageName, R.layout.widget_stats)
-                v.setImageViewBitmap(R.id.art, art(ctx, 840, 420, true))
+                val sz = sizeOf(ctx, mgr, id, 840, 420)
+                v.setImageViewBitmap(R.id.art, art(ctx, sz[0], sz[1], true))
                 v.setOnClickPendingIntent(R.id.root, open(ctx))
                 mgr.updateAppWidget(id, v)
             }
@@ -73,15 +107,40 @@ object Widgets {
         }
     }
 
-    private fun fit(cv: Canvas, t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, center: Boolean, bold: Boolean) {
+    private fun font(ctx: Context, bold: Boolean): Typeface {
+        return try {
+            ctx.resources.getFont(if (bold) R.font.poppins_bold else R.font.poppins_medium)
+        } catch (e: Exception) {
+            Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+
+    private fun fit(ctx: Context, cv: Canvas, t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, center: Boolean, bold: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = color
-        p.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        p.typeface = font(ctx, bold)
         p.textSize = size
         val w = p.measureText(t)
         if (w > maxW) p.textSize = size * maxW / w
         p.textAlign = if (center) Paint.Align.CENTER else Paint.Align.LEFT
         cv.drawText(t, x, y, p)
+    }
+
+    private fun rowBar(cv: Canvas, p: Paint, x: Float, y: Float, w: Float, hh: Float, frac: Float, color: Int) {
+        p.color = Color.parseColor("#E6EEF6")
+        cv.drawRoundRect(RectF(x, y, x + w, y + hh), hh / 2f, hh / 2f, p)
+        val f = Math.max(hh, w * frac.coerceIn(0f, 1f))
+        if (frac > 0f) {
+            p.color = color
+            cv.drawRoundRect(RectF(x, y, x + f, y + hh), hh / 2f, hh / 2f, p)
+            p.color = Color.argb(70, 255, 255, 255)
+            cv.drawRoundRect(RectF(x + hh * 0.4f, y + hh * 0.18f, x + f - hh * 0.4f, y + hh * 0.42f), hh * 0.2f, hh * 0.2f, p)
+        }
+    }
+
+    private fun nextStep(n: Int): Int {
+        for (s in Streak.steps) if (n < s) return s
+        return Streak.steps[Streak.steps.size - 1]
     }
 
     fun art(ctx: Context, w: Int, h: Int, wide: Boolean): Bitmap {
@@ -90,50 +149,59 @@ object Widgets {
         val n = Streak.current(ctx)
         val fire = n >= 5
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val rr = h * 0.13f
+        val ink = Color.parseColor("#1F3347")
+        val dimc = Color.parseColor("#6F859B")
+        val rr = Math.min(w, h) * 0.18f
         val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val clip = Path()
         clip.addRoundRect(box, rr, rr, Path.Direction.CW)
         cv.clipPath(clip)
 
-        val cols = if (fire) intArrayOf(Color.parseColor("#FFC107"), Color.parseColor("#FF6A1A"), Color.parseColor("#D92B2B"))
-        else intArrayOf(Color.parseColor("#4FB6FF"), Color.parseColor("#2E8FE8"), Color.parseColor("#1B5FB4"))
-        p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), cols, null, Shader.TileMode.CLAMP)
+        // fondo chiaro con un velo di colore in alto, come i widget piu' puliti
+        val top = if (fire) Color.parseColor("#FFEBD2") else Color.parseColor("#DFF2FF")
+        p.shader = LinearGradient(0f, 0f, 0f, h * 0.8f, top, Color.WHITE, Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
-        p.color = Color.argb(46, 255, 255, 255)
-        cv.drawCircle(w * 0.12f, -h * 0.05f, h * 0.75f, p)
-        p.color = Color.argb(28, 255, 255, 255)
-        cv.drawCircle(w * 0.95f, h * 1.05f, h * 0.6f, p)
 
-        val num = "$n"
-        val word = if (n == 1) L.t("giorno senza scroll") else L.t("giorni senza scroll")
-        val white = Color.WHITE
-        val soft = Color.argb(230, 255, 255, 255)
-
-        val ic = if (wide) h * 0.96f else h * 0.60f
         val st = Argi.still(ctx, Argi.exprNow(ctx))
-        if (st != null) {
-            val x = if (wide) h * 0.04f else w / 2f - ic / 2f
-            val y = h * 0.02f
-            cv.drawBitmap(st, null, RectF(x, y, x + ic, y + ic), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        }
+        val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val accent = if (fire) Color.parseColor("#FF8A1F") else Color.parseColor("#2BD9A0")
+
         if (!wide) {
-            fit(cv, num, w / 2f, h * 0.80f, w * 0.88f, h * 0.27f, white, true, true)
-            fit(cv, word, w / 2f, h * 0.93f, w * 0.88f, h * 0.075f, soft, true, false)
+            val sz = Math.min(w * 0.88f, h * 0.70f)
+            if (st != null) cv.drawBitmap(st, null, RectF((w - sz) / 2f, h * 0.03f, (w - sz) / 2f + sz, h * 0.03f + sz), pt)
+            val label = if (n == 0) L.t("Inizia oggi") else if (n == 1) L.t("1 giorno") else L.f("%d giorni", n)
+            fit(ctx, cv, label, w * 0.09f, h * 0.835f, w * 0.82f, h * 0.075f, ink, false, true)
+            val nx = nextStep(n)
+            rowBar(cv, p, w * 0.09f, h * 0.87f, w * 0.82f, h * 0.075f, n.toFloat() / nx, accent)
         } else {
-            val x0 = h * 1.02f
-            val mw = w - x0 - h * 0.08f
-            fit(cv, num, x0, h * 0.40f, mw, h * 0.30f, white, false, true)
-            fit(cv, word, x0, h * 0.52f, mw, h * 0.09f, soft, false, false)
-            p.color = Color.argb(70, 255, 255, 255)
-            cv.drawRect(x0, h * 0.58f, x0 + mw, h * 0.585f, p)
-            fit(cv, L.f("circa %s recuperati oggi", Stats.hours(Stats.minutesToday(ctx))), x0, h * 0.72f, mw, h * 0.10f, white, false, true)
-            val r = h * 0.032f
-            for (i in 0 until 7) {
-                val cx = x0 + r + i * (r * 2f + h * 0.03f)
-                p.color = if (i < n) white else Color.argb(80, 255, 255, 255)
-                cv.drawCircle(cx, h * 0.93f, r, p)
+            val sz = Math.min(h * 1.02f, w * 0.40f)
+            if (st != null) cv.drawBitmap(st, null, RectF(w * 0.015f, h * 0.02f, w * 0.015f + sz, h * 0.02f + sz), pt)
+            val x0 = Math.max(sz + w * 0.03f, w * 0.40f)
+            val x1 = w * 0.955f
+            val rows = 4
+            val rh = h * 0.215f
+            val y0 = (h - rh * rows) / 2f
+            val nx = nextStep(n)
+            val fracs = floatArrayOf(n.toFloat() / nx, Stats.minutesToday(ctx) / 60f, Game.progress(ctx), Math.min(Game.shields(ctx), 5) / 5f)
+            val cols = intArrayOf(Color.parseColor("#2BD9A0"), Color.parseColor("#FF8A1F"), Color.parseColor("#3FA9F5"), Color.parseColor("#2BD9A0"))
+            val ico = intArrayOf(R.drawable.ai_flame, R.drawable.ai_target, R.drawable.ai_coin, R.drawable.ai_shield)
+            val vals = arrayOf(
+                if (n == 0) "0" else "" + n,
+                Stats.hours(Stats.minutesToday(ctx)),
+                L.f("Lv %d", Game.level(ctx)),
+                "" + Game.shields(ctx)
+            )
+            val isz = rh * 0.80f
+            val tw = (x1 - x0) * 0.24f
+            for (i in 0 until rows) {
+                val cy = y0 + rh * i + rh / 2f
+                val b = ArtCache.get(ctx, ico[i])
+                if (b != null) cv.drawBitmap(b, null, RectF(x0, cy - isz / 2f, x0 + isz, cy + isz / 2f), pt)
+                val bx = x0 + isz + w * 0.02f
+                val bw = x1 - tw - bx - w * 0.01f
+                rowBar(cv, p, bx, cy - rh * 0.17f, bw, rh * 0.34f, fracs[i], cols[i])
+                fit(ctx, cv, vals[i], x1 - tw, cy + rh * 0.14f, tw, rh * 0.42f, ink, false, true)
             }
         }
         return bmp

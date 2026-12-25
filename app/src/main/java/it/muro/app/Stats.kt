@@ -5,8 +5,18 @@ import java.time.LocalDate
 
 /** Contatori semplici: quante volte Argina ha chiuso qualcosa, oggi e in totale. Restano sul telefono. */
 object Stats {
-    /** Stima prudente: una sessione di feed evitata vale circa 7 minuti. */
-    private const val MIN_PER_SESSION = 7
+    /** Quanto tempo al giorno ci perdevi prima (lo dici tu). Il tempo recuperato e' la differenza rispetto a prima. */
+    fun baseline(c: Context): Int = Store.i(c, "bl_min", 60)
+    fun setBaseline(c: Context, m: Int) {
+        Store.setI(c, "bl_min", m)
+        Store.setB(c, "bl_set", true)
+    }
+
+    /** Giorno passato: se e' stato pulito si somma tutto il tempo di prima, altrimenti la meta'. */
+    fun addDay(c: Context, clean: Boolean) {
+        val b = baseline(c)
+        Store.setL(c, "sv_total", Store.l(c, "sv_total") + (if (clean) b else b / 2))
+    }
 
     /** Chiusure ravvicinate (entro 10 minuti) contano come una sola sessione: niente numeri da terrore. */
     private const val GAP_MS = 10L * 60_000L
@@ -34,8 +44,18 @@ object Stats {
 
     fun total(c: Context): Int = Store.l(c, "sx_total").toInt()
 
-    fun minutesToday(c: Context): Int = today(c) * MIN_PER_SESSION
-    fun minutesTotal(c: Context): Int = total(c) * MIN_PER_SESSION
+    /** Tempo recuperato oggi finora: la parte di giornata passata x quanto ci perdevi prima (meta' se hai usato un Recupero). */
+    fun minutesToday(c: Context): Int {
+        if (!Gates.armed(c)) return 0
+        val cal = java.util.Calendar.getInstance()
+        val mins = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        val frac = (mins - 7 * 60).coerceIn(0, 16 * 60).toFloat() / (16 * 60)
+        var v = baseline(c) * frac
+        if (Store.l(c, "st_dirty", -1L) == today()) v /= 2f
+        return v.toInt()
+    }
+
+    fun minutesTotal(c: Context): Int = Store.l(c, "sv_total").toInt() + minutesToday(c)
 
     fun hours(min: Int): String =
         if (min >= 60) L.f("%dh %dm", min / 60, min % 60) else L.f("%dm", min)

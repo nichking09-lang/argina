@@ -724,7 +724,7 @@ open class MainActivity : Activity() {
         } else {
             sheet.addView(tv(L.t("Blocca per"), 17f, Ui.ink, Ui.light()).also { it.setPadding(0, dp(14), 0, dp(8)) })
             val quick = LinearLayout(this)
-            for (hrs in intArrayOf(3, 6, 12, 24)) {
+            for (hrs in intArrayOf(1, 2, 3, 6, 12, 24)) {
                 val c = chip(L.f("%d h", hrs), true) { askLock(a, hrs) }
                 quick.addView(c)
             }
@@ -732,7 +732,7 @@ open class MainActivity : Activity() {
             val hs = android.widget.HorizontalScrollView(this)
             hs.isHorizontalScrollBarEnabled = false
             val allH = LinearLayout(this)
-            for (hrs in 3..24) allH.addView(chip("${hrs}", false) { askLock(a, hrs) })
+            for (hrs in 1..24) allH.addView(chip("${hrs}", false) { askLock(a, hrs) })
             hs.addView(allH)
             sheet.addView(hs, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(8) })
             sheet.addView(tv(L.t("ore"), 12f, Ui.dim, Ui.light()).also { it.setPadding(0, dp(4), 0, 0) })

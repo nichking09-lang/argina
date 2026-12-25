@@ -12,6 +12,17 @@ object Game {
     const val PASS_COST = 120
     const val SHIELD_COST = 80
     const val ADS_PER_PASS = 2
+    const val TOKEN_COST = 250
+    const val TOKEN_MIN = 10
+
+    /** Gettone Tempo: 10 minuti di feed liberi, guadagnati con i punti. Uno al giorno. */
+    fun buyToken(c: Context): Boolean {
+        if (Gates.tokenUsedToday(c) || Gates.tokenActive(c)) return false
+        if (!spend(c, TOKEN_COST)) return false
+        Store.setL(c, "tk_day", java.time.LocalDate.now().toEpochDay())
+        Store.setL(c, "tk_until", System.currentTimeMillis() + TOKEN_MIN * 60_000L)
+        return true
+    }
 
     fun pts(c: Context): Int = Store.l(c, "g_pts").toInt()
     fun xp(c: Context): Int = Store.l(c, "g_xp").toInt()
@@ -42,13 +53,30 @@ object Game {
     }
 
     fun bonusFor(step: Int): Int = when {
-        step >= 365 -> 3000
+        step >= 365 -> 6000
+        step >= 300 -> 3000
+        step >= 250 -> 2200
+        step >= 200 -> 1700
+        step >= 150 -> 1300
         step >= 100 -> 1000
         step >= 60 -> 600
         step >= 30 -> 400
         step >= 14 -> 200
         step >= 7 -> 100
         else -> 30
+    }
+
+    /** Scudi regalati a un traguardo della serie. */
+    fun shieldsFor(step: Int): Int = when {
+        step >= 365 -> 10
+        step >= 200 -> 2
+        step >= 100 -> 2
+        step >= 30 -> 1
+        else -> 0
+    }
+
+    fun addShields(c: Context, n: Int) {
+        Store.setI(c, "g_shields", shields(c) + n)
     }
 
     // livello L richiede 25*(L-1)*L punti totali: 50, 150, 300, 500, 750...

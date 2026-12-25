@@ -130,12 +130,12 @@ object Argi {
         for (side in arrayOf("sx", "dx")) {
             val eye = Art.face(c, "$eyeName-$side") ?: continue
             val pu = if (pupils) Art.face(c, "pupilla-$side") else null
-            if (pu != null && tmp != null) {
-                tmp.eraseColor(0)
-                val tc = Canvas(tmp)
-                tc.drawBitmap(eye, 0f, 0f, null)
-                tc.drawBitmap(pu, 15f * px, 11f * py, atop)
-                cv.drawBitmap(tmp, 0f, 0f, p)
+            if (pu != null) {
+                // strato isolato: la pupilla resta dentro la forma dell'occhio (vale anche con l'accelerazione hardware)
+                val sc = cv.saveLayer(0f, 0f, body.width.toFloat(), body.height.toFloat(), null)
+                cv.drawBitmap(eye, 0f, 0f, p)
+                cv.drawBitmap(pu, 15f * px, 11f * py, atop)
+                cv.restoreToCount(sc)
             } else {
                 cv.drawBitmap(eye, 0f, 0f, p)
             }
