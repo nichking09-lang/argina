@@ -2,6 +2,22 @@ package it.muro.app
 
 object TrFr {
     val m: Map<String, String> = mapOf(
+        "Prato" to "Prairie",
+        "Bosco" to "Forêt",
+        "Montagna" to "Montagne",
+        "Deserto" to "Désert",
+        "Ghiacciaio" to "Glacier",
+        "Vulcano" to "Volcan",
+        "Cielo" to "Ciel",
+        "Cosmo" to "Cosmos",
+        "dal giorno %d" to "dès le jour %d",
+        "Partenza" to "Départ",
+        "Sei qui" to "Tu es ici",
+        "Cammino" to "Chemin",
+        "Il tuo cammino" to "Ton chemin",
+        "Ogni zona è un pezzo di strada. Più giorni resisti, più sali." to "Chaque zone est un bout de route. Plus tu tiens de jours, plus tu montes.",
+        "Prossimo traguardo" to "Prochain objectif",
+        "Apri il cammino" to "Ouvrir le chemin",
         "Ho capito" to "Compris",
         "Cos'è uno Scudo?" to "C'est quoi un Bouclier ?",
         "Lo Scudo protegge la tua serie di giorni." to "Le Bouclier protège ta série de jours.",

@@ -2,6 +2,22 @@ package it.muro.app
 
 object TrEn {
     val m: Map<String, String> = mapOf(
+        "Prato" to "Meadow",
+        "Bosco" to "Forest",
+        "Montagna" to "Mountains",
+        "Deserto" to "Desert",
+        "Ghiacciaio" to "Glacier",
+        "Vulcano" to "Volcano",
+        "Cielo" to "Sky",
+        "Cosmo" to "Cosmos",
+        "dal giorno %d" to "from day %d",
+        "Partenza" to "Start",
+        "Sei qui" to "You are here",
+        "Cammino" to "Journey",
+        "Il tuo cammino" to "Your journey",
+        "Ogni zona è un pezzo di strada. Più giorni resisti, più sali." to "Every zone is a stretch of road. The more days you hold on, the higher you climb.",
+        "Prossimo traguardo" to "Next milestone",
+        "Apri il cammino" to "Open the journey",
         "Ho capito" to "Got it",
         "Cos'è uno Scudo?" to "What is a Shield?",
         "Lo Scudo protegge la tua serie di giorni." to "A Shield protects your streak of days.",

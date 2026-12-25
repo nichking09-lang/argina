@@ -89,14 +89,14 @@ class StreakActivity : Activity() {
         col.removeAllViews()
         val n = Streak.current(this)
         val fire = n >= 5
-        val face = if (fire) Kit.fire else Kit.blue
-        val lip = if (fire) Kit.fireLip else Kit.blueLip
+        val face = if (fire) Color.parseColor("#7A2E08") else Color.parseColor("#12365C")
+        val lip = if (fire) Color.parseColor("#4F1C04") else Color.parseColor("#0B2440")
 
         val hero = LinearLayout(this)
         hero.orientation = LinearLayout.HORIZONTAL
         hero.gravity = Gravity.CENTER_VERTICAL
-        hero.background = Kit.chunk(this, face, lip, 24, 6, 0, 0, false)
-        hero.setPadding(dp(22), dp(14), dp(10), dp(6))
+        hero.background = android.graphics.drawable.LayerDrawable(arrayOf(Kit.chunk(this, face, lip, 24, 6, 0, 0, false), FlameBg(fire, n, dp(24).toFloat())))
+        hero.setPadding(dp(22), dp(22), dp(10), dp(12))
         val tl = LinearLayout(this)
         tl.orientation = LinearLayout.VERTICAL
         tl.addView(Kit.label(this, n.toString(), 64f, Color.WHITE, true))

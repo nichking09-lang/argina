@@ -59,6 +59,7 @@ class PanelActivity : Activity() {
     private lateinit var tvShield: TextView
     private lateinit var scroll: ScrollView
     private var tab = 0
+    private lateinit var rootV: LinearLayout
     private var animNext = true
     private var levelUp = false
     private var ageOk: CheckBox? = null
@@ -161,6 +162,7 @@ class PanelActivity : Activity() {
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(Kit.bg)
         root.fitsSystemWindows = true
+        rootV = root
 
         topBar = LinearLayout(this)
         topBar.orientation = LinearLayout.HORIZONTAL
@@ -212,12 +214,15 @@ class PanelActivity : Activity() {
 
     private fun buildTabs() {
         navRow.removeAllViews()
-        val names = arrayOf(L.t("Oggi"), L.t("Missioni"), L.t("Blocchi"), L.t("Impostazioni"))
+        val names = arrayOf(L.t("Oggi"), L.t("Cammino"), L.t("Missioni"), L.t("Blocchi"), L.t("Impostazioni"))
+        val tints = intArrayOf(Color.parseColor("#D3ECFF"), Color.parseColor("#D8F3D2"), Color.parseColor("#FFE8C4"), Color.parseColor("#D6F5E8"), Color.parseColor("#E6E0FF"))
+        rootV.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tints[Math.min(tab, tints.size - 1)], Color.parseColor("#F4F9FF"), Kit.bg))
         for (i in names.indices) {
             val icon = when (i) {
                 0 -> IconView(this, Ic.HOME, Kit.fire, Color.parseColor("#8A3F00"))
-                1 -> IconView(this, Ic.TARGET, Kit.red, Color.WHITE)
-                2 -> IconView(this, Ic.LOCK, Kit.gold, Color.parseColor("#4A3500"))
+                1 -> IconView(this, Ic.STAR, Kit.gold, Color.parseColor("#4A3500"))
+                2 -> IconView(this, Ic.TARGET, Kit.red, Color.WHITE)
+                3 -> IconView(this, Ic.LOCK, Kit.gold, Color.parseColor("#4A3500"))
                 else -> IconView(this, Ic.DOTS, Kit.blue, Color.WHITE)
             }
             val box = android.widget.FrameLayout(this)
@@ -589,8 +594,9 @@ class PanelActivity : Activity() {
         buildTabs()
         when (tab) {
             0 -> buildHome()
-            1 -> buildMissions()
-            2 -> buildBlocksTab()
+            1 -> buildCammino()
+            2 -> buildMissions()
+            3 -> buildBlocksTab()
             else -> buildSettings()
         }
     }
@@ -724,14 +730,14 @@ class PanelActivity : Activity() {
     private fun buildHome() {
         val n = Streak.current(this)
         val fire = n >= 5
-        val face = if (fire) Kit.fire else Kit.blue
-        val lip = if (fire) Kit.fireLip else Kit.blueLip
+        val face = if (fire) Color.parseColor("#7A2E08") else Color.parseColor("#12365C")
+        val lip = if (fire) Color.parseColor("#4F1C04") else Color.parseColor("#0B2440")
 
         val ban = LinearLayout(this)
         ban.orientation = LinearLayout.HORIZONTAL
         ban.gravity = Gravity.CENTER_VERTICAL
-        ban.background = Kit.chunk(this, face, lip, 20, 5, 0, 0, false)
-        ban.setPadding(dp(20), dp(16), dp(14), dp(16) + dp(5))
+        ban.background = android.graphics.drawable.LayerDrawable(arrayOf(Kit.chunk(this, face, lip, 20, 5, 0, 0, false), FlameBg(fire, n, dp(20).toFloat())))
+        ban.setPadding(dp(20), dp(22), dp(14), dp(22) + dp(5))
         val bl = LinearLayout(this)
         bl.orientation = LinearLayout.VERTICAL
         bl.addView(text(L.t("La tua serie"), 12.5f, Color.parseColor("#CCFFFFFF"), true))
@@ -771,11 +777,21 @@ class PanelActivity : Activity() {
         val wc = plainCard(6)
         wc.addView(weekRow(n, fire))
 
-        val ttl = text(L.t("Prossimi traguardi"), 14f, dim, true)
-        ttl.gravity = Gravity.CENTER
-        ttl.layoutParams = lp(24)
-        dyn.addView(ttl)
-        buildPath(n)
+        val nxS = Streak.steps.firstOrNull { n < it }
+        if (nxS != null) {
+            val nc = card(L.t("Prossimo traguardo"), L.f("Mancano %d giorni · bonus %d punti", nxS - n, Game.bonusFor(nxS)), null)
+            val bar = BarView(this)
+            bar.frac = n.toFloat() / nxS
+            bar.color = Kit.mint
+            nc.addView(bar, lp(10).also { it.height = dp(14) })
+            nc.addView(btn(L.t("Apri il cammino"), primary = true) {
+                animNext = true
+                tab = 1
+                lastSig = ""
+                refresh()
+                scroll.scrollTo(0, 0)
+            })
+        }
 
         buildLevel()
         val tot = Stats.total(this)
@@ -833,6 +849,39 @@ class PanelActivity : Activity() {
                 fin.layoutParams = lp(16)
                 dyn.addView(fin)
             }
+        }
+    }
+
+    private fun buildCammino() {
+        val n = Streak.current(this)
+        val hd = LinearLayout(this)
+        hd.orientation = LinearLayout.VERTICAL
+        hd.background = Kit.chunk(this, Color.parseColor("#2E8B57"), Color.parseColor("#1D5E3A"), 22, 5, 0, 0, false)
+        hd.setPadding(dp(20), dp(16), dp(20), dp(16) + dp(5))
+        hd.addView(text(L.t("Il tuo cammino"), 22f, Color.WHITE, true))
+        hd.addView(text(L.t("Ogni zona è un pezzo di strada. Più giorni resisti, più sali."), 13f, Color.parseColor("#E6FFFFFF")).also { it.setPadding(0, dp(6), 0, 0) })
+        val last = Streak.steps[Streak.steps.size - 1]
+        hd.addView(text(L.f("Premio finale: +%d punti e %d Scudi. Solo chi non molla arriva qui.", Game.bonusFor(last), Game.shieldsFor(last)), 13f, Color.parseColor("#FFE9A0"), true).also { it.setPadding(0, dp(10), 0, 0) })
+        hd.layoutParams = lp(0)
+        dyn.addView(hd)
+
+        val frame = FrameLayout(this)
+        val gd = GradientDrawable()
+        gd.cornerRadius = dp(22).toFloat()
+        gd.setColor(Color.parseColor("#86CF63"))
+        frame.background = gd
+        frame.clipToOutline = true
+        val mv = MapView(this, n) { i ->
+            val s = Streak.steps[i - 1]
+            if (n >= s) toast(L.f("Traguardo raggiunto: %s", Streak.label(s)))
+            else toast(L.f("Mancano %d giorni · bonus %d punti", s - n, Game.bonusFor(s)))
+        }
+        frame.addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        frame.layoutParams = lp(14)
+        dyn.addView(frame)
+        scroll.post {
+            val y = frame.top + mv.markerY() - scroll.height / 2
+            scroll.scrollTo(0, Math.max(0, y))
         }
     }
 
