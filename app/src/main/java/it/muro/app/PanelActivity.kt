@@ -370,9 +370,13 @@ class PanelActivity : Activity() {
         askingBl = true
         val opts = intArrayOf(30, 60, 120, 180, 240)
         val names = arrayOf(L.t("circa 30 minuti"), L.t("circa 1 ora"), L.t("circa 2 ore"), L.t("circa 3 ore"), L.t("4 ore o più"))
+        val hd = LinearLayout(this)
+        hd.orientation = LinearLayout.VERTICAL
+        hd.setPadding(dp(24), dp(20), dp(24), dp(8))
+        hd.addView(text(L.t("Quanto tempo ci perdevi al giorno?"), 19f, fg, true))
+        hd.addView(text(L.t("Feed, Reels, Shorts, TikTok: prima di Argina. Il tempo recuperato si calcola da qui, senza numeri inventati."), 13.5f, dim).also { it.setPadding(0, dp(8), 0, 0) })
         AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-            .setTitle(L.t("Quanto tempo ci perdevi al giorno?"))
-            .setMessage(L.t("Feed, Reels, Shorts, TikTok: prima di Argina. Il tempo recuperato si calcola da qui, senza numeri inventati."))
+            .setCustomTitle(hd)
             .setItems(names) { _, i ->
                 Stats.setBaseline(this, opts[i])
                 lastSig = ""
