@@ -82,7 +82,7 @@ object Streak {
         return Store.l(c, "st_n").toInt() + 1
     }
 
-    val steps = intArrayOf(1, 3, 7, 14, 21, 30, 45, 60, 90, 100, 150, 200, 250, 300, 365)
+    val steps = intArrayOf(3, 7, 14, 21, 30, 45, 60, 80, 100, 125, 150, 180, 210, 250, 300, 365)
 
     /** Traguardo raggiunto e non ancora festeggiato (0 se nessuno). */
     fun pendingMilestone(c: Context): Int {

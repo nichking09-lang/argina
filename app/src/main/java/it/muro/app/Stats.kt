@@ -55,11 +55,7 @@ object Stats {
         return v.toInt()
     }
 
-    /** Totale cumulativo da quando Argina è stata attivata: giorni conclusi + stima aggiornata di oggi. */
-    fun minutesTotal(c: Context): Int {
-        val completed = Store.l(c, "sv_total").coerceAtLeast(0L)
-        return (completed + minutesToday(c).toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    }
+    fun minutesTotal(c: Context): Int = Store.l(c, "sv_total").toInt() + minutesToday(c)
 
     fun hours(min: Int): String =
         if (min >= 60) L.f("%dh %dm", min / 60, min % 60) else L.f("%dm", min)

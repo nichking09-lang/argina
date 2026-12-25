@@ -12,36 +12,61 @@ object Game {
     const val PASS_COST = 120
     const val SHIELD_COST = 80
     const val ADS_PER_PASS = 2
+    const val BOOST_COST = 150
+    const val CHEST_COST = 120
+    const val THEME_COST = 200
     const val TOKEN_COST = 250
     const val TOKEN_MIN = 10
-    const val TOKEN_XL_COST = 600
-    const val TOKEN_XL_MIN = 30
-    const val SHIELD_PACK_COST = 210
 
-    /** Gettone Tempo: 10 minuti di feed liberi, guadagnati con i punti. Uno al giorno. */
-    fun buyToken(c: Context): Boolean = buyToken(c, TOKEN_COST, TOKEN_MIN)
-
-    fun buyTokenXL(c: Context): Boolean = buyToken(c, TOKEN_XL_COST, TOKEN_XL_MIN)
-
-    private fun buyToken(c: Context, cost: Int, minutes: Int): Boolean {
-        if (Gates.tokenUsedToday(c) || Gates.tokenActive(c)) return false
-        if (!spend(c, cost)) return false
-        Store.setL(c, "tk_day", java.time.LocalDate.now().toEpochDay())
-        Store.setL(c, "tk_until", System.currentTimeMillis() + minutes * 60_000L)
-        Store.setI(c, "tk_min", minutes)
+    /** Punti doppi per 24 ore. */
+    fun buyBoost(c: Context): Boolean {
+        if (boostLeftMs(c) > 0L) return false
+        if (!spend(c, BOOST_COST)) return false
+        Store.setL(c, "x2_until", System.currentTimeMillis() + 24L * 3600_000L)
         return true
     }
 
-    fun buyShieldPack(c: Context): Boolean {
-        if (!spend(c, SHIELD_PACK_COST)) return false
-        addShields(c, 3)
+    /** Baule d'oro: tra 60 e 250 punti, a sorpresa. Ritorna i punti vinti, 0 se non si puo'. */
+    fun buyChest(c: Context): Int {
+        if (!spend(c, CHEST_COST)) return 0
+        val k = 60 + java.util.Random(System.nanoTime()).nextInt(191)
+        Store.setL(c, "g_pts", pts(c) + k.toLong())
+        return k
+    }
+
+    /** Temi del widget: 0 = base, 1 = tramonto, 2 = notte, 3 = foresta. */
+    fun themeOwned(c: Context, t: Int): Boolean = t == 0 || Store.b(c, "wt_own_$t")
+    fun themeSel(c: Context): Int = if (themeOwned(c, Store.i(c, "wt_sel"))) Store.i(c, "wt_sel") else 0
+    fun buyTheme(c: Context, t: Int): Boolean {
+        if (themeOwned(c, t)) {
+            Store.setI(c, "wt_sel", t)
+            return true
+        }
+        if (!spend(c, THEME_COST)) return false
+        Store.setB(c, "wt_own_$t", true)
+        Store.setI(c, "wt_sel", t)
+        return true
+    }
+
+    /** Gettone Tempo: 10 minuti di feed liberi, guadagnati con i punti. Uno al giorno. */
+    fun buyToken(c: Context): Boolean {
+        if (Gates.tokenUsedToday(c) || Gates.tokenActive(c)) return false
+        if (!spend(c, TOKEN_COST)) return false
+        Store.setL(c, "tk_day", java.time.LocalDate.now().toEpochDay())
+        Store.setL(c, "tk_until", System.currentTimeMillis() + TOKEN_MIN * 60_000L)
         return true
     }
 
     fun pts(c: Context): Int = Store.l(c, "g_pts").toInt()
     fun xp(c: Context): Int = Store.l(c, "g_xp").toInt()
 
-    private fun mult(c: Context) = if (Edition.MONETIZATION && Entitlements.isPro(c)) 2 else 1
+    private fun mult(c: Context): Int {
+        var m = if (Edition.MONETIZATION && Entitlements.isPro(c)) 2 else 1
+        if (System.currentTimeMillis() < Store.l(c, "x2_until")) m *= 2
+        return m
+    }
+
+    fun boostLeftMs(c: Context): Long = Math.max(0L, Store.l(c, "x2_until") - System.currentTimeMillis())
 
     /** Guadagna punti (doppi con Pro). */
     fun earn(c: Context, n: Int) {
@@ -66,28 +91,16 @@ object Game {
         earn(c, 1)
     }
 
-    fun bonusFor(step: Int): Int = when {
-        step >= 365 -> 6000
-        step >= 300 -> 3000
-        step >= 250 -> 2200
-        step >= 200 -> 1700
-        step >= 150 -> 1300
-        step >= 100 -> 1000
-        step >= 60 -> 600
-        step >= 30 -> 400
-        step >= 14 -> 200
-        step >= 7 -> 100
-        else -> 30
-    }
+    private val bonuses = mapOf(
+        3 to 30, 7 to 100, 14 to 200, 21 to 250, 30 to 400, 45 to 500, 60 to 600, 80 to 800,
+        100 to 1000, 125 to 1200, 150 to 1400, 180 to 1700, 210 to 2000, 250 to 2500, 300 to 3200, 365 to 6000
+    )
+    private val shieldGifts = mapOf(30 to 1, 60 to 1, 100 to 2, 150 to 1, 210 to 2, 300 to 3, 365 to 10)
+
+    fun bonusFor(step: Int): Int = bonuses[step] ?: 30
 
     /** Scudi regalati a un traguardo della serie. */
-    fun shieldsFor(step: Int): Int = when {
-        step >= 365 -> 10
-        step >= 200 -> 2
-        step >= 100 -> 2
-        step >= 30 -> 1
-        else -> 0
-    }
+    fun shieldsFor(step: Int): Int = shieldGifts[step] ?: 0
 
     fun addShields(c: Context, n: Int) {
         Store.setI(c, "g_shields", shields(c) + n)

@@ -722,20 +722,10 @@ open class MainActivity : Activity() {
                 sheet.addView(row)
             }
         } else {
-            sheet.addView(tv(L.t("Blocca per"), 17f, Ui.ink, Ui.light()).also { it.setPadding(0, dp(14), 0, dp(8)) })
-            val quick = LinearLayout(this)
-            for (hrs in intArrayOf(1, 2, 3, 6, 12, 24)) {
-                val c = chip(L.f("%d h", hrs), true) { askLock(a, hrs) }
-                quick.addView(c)
-            }
-            sheet.addView(quick)
-            val hs = android.widget.HorizontalScrollView(this)
-            hs.isHorizontalScrollBarEnabled = false
-            val allH = LinearLayout(this)
-            for (hrs in 1..24) allH.addView(chip("${hrs}", false) { askLock(a, hrs) })
-            hs.addView(allH)
-            sheet.addView(hs, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(8) })
-            sheet.addView(tv(L.t("ore"), 12f, Ui.dim, Ui.light()).also { it.setPadding(0, dp(4), 0, 0) })
+            sheet.addView(tv(L.t("Blocca per"), 17f, Ui.ink, Ui.light()).also { it.setPadding(0, dp(14), 0, dp(4)) })
+            val dial = DialView(this, Ui.ink)
+            sheet.addView(dial, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(250)))
+            sheet.addView(chip(L.t("Blocca"), true) { askLock(a, dial.minutes) }.also { (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(6) })
         }
 
         val info = tv(L.t("Info app"), 15f, Ui.deep, Ui.medium())
@@ -748,42 +738,15 @@ open class MainActivity : Activity() {
         presentSheet()
     }
 
-    private fun askLock(a: LauncherData.App, hrs: Int) {
-        val options = intArrayOf(10, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440)
-        val labels = arrayOf("10 min", "20 min", "30 min", "45 min", "1 ora", "1 h 30", "2 ore", "3 ore", "4 ore", "6 ore", "8 ore", "12 ore", "24 ore")
-        val start = when {
-            hrs <= 0 -> 4
-            hrs >= 24 -> options.lastIndex
-            else -> options.indices.minByOrNull { kotlin.math.abs(options[it] - hrs * 60) } ?: 4
-        }
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(24), dp(12), dp(24), dp(4))
-        }
-        val title = tv(L.t("Scegli per quanto bloccarla"), 17f, Ui.ink, Ui.medium())
-        title.gravity = Gravity.CENTER
-        wrap.addView(title)
-        val wheel = android.widget.NumberPicker(this).apply {
-            minValue = 0
-            maxValue = labels.lastIndex
-            displayedValues = labels
-            value = start
-            wrapSelectorWheel = true
-            descendantFocusability = android.widget.NumberPicker.FOCUS_BLOCK_DESCENDANTS
-        }
-        wrap.addView(wheel, LinearLayout.LayoutParams(dp(220), dp(150)))
-        val dlg = android.app.AlertDialog.Builder(this)
-            .setTitle(a.label)
-            .setView(wrap)
+    private fun askLock(a: LauncherData.App, min: Int) {
+        android.app.AlertDialog.Builder(this)
+            .setMessage(L.f("Bloccare %s per %s?", a.label, DialView.label(min)))
             .setPositiveButton(L.t("Blocca")) { _, _ ->
-                val minutes = options[wheel.value]
-                LauncherData.lockForMinutes(this, a.pkg, minutes)
+                LauncherData.lockForMs(this, a.pkg, min * 60_000L)
                 showSheetSoft(a)
             }
-            .setNegativeButton(L.t("Annulla"), null)
-            .create()
-        dlg.show()
+            .setNegativeButton(L.t("No"), null)
+            .show()
     }
 
     private fun showSheetSoft(a: LauncherData.App) {

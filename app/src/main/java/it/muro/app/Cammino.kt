@@ -93,7 +93,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     private val d = ctx.resources.displayMetrics.density
     private val nodes = intArrayOf(0) + Streak.steps
     private val m = nodes.size
-    private val bio = intArrayOf(0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 4, 5, 5, 6, 7)
+    private val bio = intArrayOf(0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7)
     private val stepPx = 250f * d
     private val topPad = 190f * d
     private val botPad = 190f * d
@@ -124,6 +124,21 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     private val soft = Color.parseColor("#6F859B")
     private val gold = Color.parseColor("#FFC83D")
     private val goldLip = Color.parseColor("#C99300")
+    private class Patch(val x: Float, val y: Float, val r: Float, val c: Int, val v: Int)
+    private val patches = ArrayList<Patch>()
+    private val riverA = Path()
+    private val riverB = Path()
+    private var vig: Paint? = null
+    private val pebbles = ArrayList<FloatArray>()
+    private class Leaf(var x: Float, var y: Float, var vx: Float, var vy: Float, var rot: Float, var vr: Float, var life: Float, val kind: Int, val sz: Float, val col: Int)
+    private val leaves = ArrayList<Leaf>()
+    private val rnd = java.util.Random()
+    private var lastDraw = 0L
+    private var lastTop = Int.MIN_VALUE
+    private var ambient = 0f
+    private val vis = Rect()
+    private var tx = 0f
+    private var ty = 0f
     private var markerX = 0f
     private var markerY = 0f
 
@@ -148,15 +163,9 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         super.onSizeChanged(w, h, ow, oh)
         val W = w.toFloat()
         val H = h.toFloat()
-        // Il sentiero segue una deriva naturale: niente zig-zag periodici o anelli regolari.
-        // Ogni tappa eredita parte della direzione precedente, con piccole deviazioni organiche.
-        var drift = 0f
-        val rng = java.util.Random(7319L)
         for (i in 0 until m) {
             py[i] = H - botPad - i * stepPx
-            if (i > 0) drift = (drift * 0.58f + (rng.nextFloat() - 0.5f) * W * 0.34f).coerceIn(-W * 0.30f, W * 0.30f)
-            val broadBend = Math.sin(i * 0.47 + 0.7).toFloat() * W * 0.07f
-            px[i] = (W * 0.5f + drift + broadBend).coerceIn(W * 0.19f, W * 0.81f)
+            px[i] = if (i == m - 1) W / 2f else W / 2f + Math.sin(i * 1.25 + 0.4).toFloat() * W * 0.26f
         }
         path.reset()
         path.moveTo(px[0], py[0])
@@ -193,6 +202,52 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         bg = g
 
         makeDecos(W, H)
+        makeExtras(W, H)
+    }
+
+    private fun makeExtras(W: Float, H: Float) {
+        val r = java.util.Random(99)
+        patches.clear()
+        pebbles.clear()
+        // macchie di terreno: piu' chiare e piu' scure, forme irregolari
+        val cnt = (H / (90f * d)).toInt()
+        for (i in 0 until cnt) {
+            val y = r.nextFloat() * H
+            // il colore e' quello del terreno a quell'altezza, schiarito o scurito
+            var k = 0
+            for (j in 0 until m) if (y < py[j] + stepPx / 2f) k = j
+            val base = ground[biome(k)]
+            val light = r.nextBoolean()
+            val f = if (light) 1.10f else 0.88f
+            val c = Color.argb(70, Math.min(255, (Color.red(base) * f).toInt()), Math.min(255, (Color.green(base) * f).toInt()), Math.min(255, (Color.blue(base) * f).toInt()))
+            patches.add(Patch(r.nextFloat() * W, y, (50f + r.nextFloat() * 90f) * d, c, r.nextInt(1000)))
+        }
+        // sassolini lungo il sentiero
+        var len = 0f
+        while (len < pathLen) {
+            pm.getPosTan(len, pos, tan)
+            val side = if (r.nextBoolean()) 1f else -1f
+            val off = (15f + r.nextFloat() * 6f) * d * side
+            pebbles.add(floatArrayOf(pos[0] - tan[1] * off, pos[1] + tan[0] * off, (1.5f + r.nextFloat() * 2.2f) * d, r.nextFloat()))
+            len += (14f + r.nextFloat() * 22f) * d
+        }
+        // ruscello nella prima zona: scorre sul bordo, lontano dal sentiero
+        riverA.reset()
+        val yTop = py[3] - stepPx * 0.2f
+        val yBot = H
+        val side = 0.07f
+        riverA.moveTo(W * side, yBot)
+        var yy = yBot
+        var k = 0
+        while (yy > yTop) {
+            yy -= 60f * d
+            val xx = W * (side + 0.035f * Math.sin(k * 0.9 + 0.5).toFloat())
+            riverA.lineTo(xx, yy)
+            k++
+        }
+        val vg = Paint()
+        vg.shader = LinearGradient(0f, 0f, W, 0f, intArrayOf(Color.argb(60, 0, 15, 30), Color.argb(0, 0, 15, 30), Color.argb(0, 0, 15, 30), Color.argb(60, 0, 15, 30)), floatArrayOf(0f, 0.16f, 0.84f, 1f), Shader.TileMode.CLAMP)
+        vig = vg
     }
 
     // ---- decorazioni ----
@@ -286,6 +341,23 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         cv.drawOval(rf, p)
     }
 
+    private fun blob(cv: Canvas, x: Float, y: Float, r: Float, c: Int, v: Int) {
+        val rnd = java.util.Random(v.toLong())
+        tmp.reset()
+        val k = 9
+        for (i in 0 until k) {
+            val a = i * 2.0 * Math.PI / k
+            val rr = r * (0.65f + rnd.nextFloat() * 0.5f)
+            val px2 = x + Math.cos(a).toFloat() * rr
+            val py2 = y + Math.sin(a).toFloat() * rr * 0.7f
+            if (i == 0) tmp.moveTo(px2, py2) else tmp.lineTo(px2, py2)
+        }
+        tmp.close()
+        p.style = Paint.Style.FILL
+        p.color = c
+        cv.drawPath(tmp, p)
+    }
+
     private fun disc(cv: Canvas, x: Float, y: Float, r: Float, c: Int) {
         p.style = Paint.Style.FILL
         p.color = c
@@ -307,20 +379,34 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     }
 
     private fun tree(cv: Canvas, x: Float, y: Float, r: Float, v: Int, snow: Boolean) {
-        shadow(cv, x + r * 0.28f, y + r * 0.45f, r * 0.95f, r * 0.55f, 55)
+        shadow(cv, x + r * 0.34f, y + r * 0.55f, r * 1.05f, r * 0.55f, 60)
+        val rnd = java.util.Random(v.toLong() * 31L + 5L)
+        val lobes = 6
+        val dark: Int
+        val mid: Int
+        val lite: Int
         if (snow) {
-            disc(cv, x, y, r, Color.parseColor("#B8D2C8"))
-            disc(cv, x - r * 0.06f, y - r * 0.08f, r * 0.78f, Color.parseColor("#DCEAE4"))
-            disc(cv, x - r * 0.12f, y - r * 0.16f, r * 0.5f, Color.parseColor("#F4FAF8"))
-            disc(cv, x - r * 0.16f, y - r * 0.2f, r * 0.2f, Color.WHITE)
+            dark = Color.parseColor("#A9C6BB"); mid = Color.parseColor("#D2E3DC"); lite = Color.parseColor("#F6FBF9")
         } else {
-            val dark = intArrayOf(Color.parseColor("#216B38"), Color.parseColor("#2A7A3F"), Color.parseColor("#1F6A4A"))[v % 3]
-            val mid = intArrayOf(Color.parseColor("#359650"), Color.parseColor("#3D9B52"), Color.parseColor("#2F9060"))[v % 3]
-            disc(cv, x, y, r, dark)
-            disc(cv, x - r * 0.08f, y - r * 0.10f, r * 0.82f, mid)
-            disc(cv, x - r * 0.18f, y - r * 0.22f, r * 0.54f, Color.parseColor("#58B56A"))
-            disc(cv, x - r * 0.24f, y - r * 0.30f, r * 0.22f, Color.parseColor("#8AD58C"))
+            val g = v % 3
+            dark = intArrayOf(Color.parseColor("#1E6334"), Color.parseColor("#26703A"), Color.parseColor("#1C6044"))[g]
+            mid = intArrayOf(Color.parseColor("#2F8A48"), Color.parseColor("#379650"), Color.parseColor("#2A8558"))[g]
+            lite = intArrayOf(Color.parseColor("#56B365"), Color.parseColor("#5FBF6A"), Color.parseColor("#4FB07A"))[g]
         }
+        val ox = FloatArray(lobes)
+        val oy = FloatArray(lobes)
+        val rr = FloatArray(lobes)
+        for (i in 0 until lobes) {
+            val a = i * 2.0 * Math.PI / lobes + rnd.nextFloat()
+            ox[i] = Math.cos(a).toFloat() * r * 0.52f
+            oy[i] = Math.sin(a).toFloat() * r * 0.46f
+            rr[i] = r * (0.46f + rnd.nextFloat() * 0.18f)
+        }
+        for (i in 0 until lobes) disc(cv, x + ox[i], y + oy[i], rr[i], dark)
+        disc(cv, x, y, r * 0.62f, dark)
+        for (i in 0 until lobes) disc(cv, x + ox[i] - r * 0.05f, y + oy[i] - r * 0.07f, rr[i] * 0.78f, mid)
+        for (i in 0 until lobes) disc(cv, x + ox[i] - r * 0.10f, y + oy[i] - r * 0.14f, rr[i] * 0.42f, lite)
+        disc(cv, x - r * 0.18f, y - r * 0.26f, r * 0.16f, Color.argb(120, 255, 255, 230))
     }
 
     private fun drawDeco(cv: Canvas, o: Deco, now: Long) {
@@ -498,6 +584,112 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         if (t2.isNotEmpty()) roundText(cv, t2, cx, top + 37f * d, 11.5f * d, ca, true)
     }
 
+    private fun biomeAt(y: Float): Int {
+        var k = 0
+        var best = Float.MAX_VALUE
+        for (i in 0 until m) {
+            val dd = Math.abs(py[i] - y)
+            if (dd < best) {
+                best = dd
+                k = i
+            }
+        }
+        return biome(k)
+    }
+
+    /** Foglie, petali, neve, faville... dipende dalla zona: partono dove tocchi o dove scorri. */
+    private fun spawn(x: Float, y: Float, vx: Float, vy: Float, cnt: Int) {
+        if (leaves.size > 240) return
+        val b = biomeAt(y)
+        for (i in 0 until cnt) {
+            val kind: Int
+            val col: Int
+            val sz: Float
+            when (b) {
+                0 -> { kind = 1; col = intArrayOf(Color.parseColor("#FF8FB1"), Color.WHITE, Color.parseColor("#FFD84A"))[rnd.nextInt(3)]; sz = 4f }
+                1 -> { kind = 0; col = intArrayOf(Color.parseColor("#6CC25D"), Color.parseColor("#9BCB4A"), Color.parseColor("#E39A2D"), Color.parseColor("#C8612B"))[rnd.nextInt(4)]; sz = 6f }
+                2 -> { kind = 2; col = Color.parseColor("#B9B5AC"); sz = 2.6f }
+                3 -> { kind = 2; col = Color.parseColor("#E6C27A"); sz = 2f }
+                4 -> { kind = 3; col = Color.WHITE; sz = 3.2f }
+                5 -> { kind = 4; col = Color.parseColor("#FF9A3C"); sz = 2.8f }
+                6 -> { kind = 3; col = Color.argb(230, 255, 255, 255); sz = 5f }
+                else -> { kind = 5; col = Color.parseColor("#FFE9A0"); sz = 4f }
+            }
+            leaves.add(Leaf(x + (rnd.nextFloat() - 0.5f) * 40f * d, y + (rnd.nextFloat() - 0.5f) * 40f * d,
+                vx + (rnd.nextFloat() - 0.5f) * 140f * d, vy + (rnd.nextFloat() - 0.5f) * 120f * d,
+                rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 420f, 2.2f + rnd.nextFloat() * 1.8f, kind, sz * d * (0.8f + rnd.nextFloat() * 0.8f), col))
+        }
+    }
+
+    private fun drawLeaves(cv: Canvas, dt: Float, vt: Float, vb: Float) {
+        // dal movimento dello scorrimento
+        getLocalVisibleRect(vis)
+        if (lastTop != Int.MIN_VALUE) {
+            val dy = vis.top - lastTop
+            if (Math.abs(dy) > 2 * d) {
+                val n = Math.min(5, 1 + (Math.abs(dy) / (7f * d)).toInt())
+                val x = width * (0.1f + rnd.nextFloat() * 0.8f)
+                val y = vis.top + (vis.bottom - vis.top) * (0.25f + rnd.nextFloat() * 0.5f)
+                spawn(x, y, (rnd.nextFloat() - 0.5f) * 260f * d, -Math.signum(dy.toFloat()) * 160f * d, n)
+            }
+        }
+        lastTop = vis.top
+        // ambiente: qualcosa cade sempre piano
+        ambient += dt
+        if (ambient > 0.35f) {
+            ambient = 0f
+            val y = vis.top + (vis.bottom - vis.top) * rnd.nextFloat()
+            val b = biomeAt(y)
+            if (b == 1 || b == 4 || b == 5 || b == 7 || (b == 0 && rnd.nextInt(3) == 0)) spawn(width * rnd.nextFloat(), vis.top.toFloat(), 0f, 60f * d, 1)
+        }
+        val it = leaves.iterator()
+        while (it.hasNext()) {
+            val o = it.next()
+            o.life -= dt
+            if (o.life <= 0f) {
+                it.remove()
+                continue
+            }
+            val wobble = Math.sin((o.life * 5f + o.rot).toDouble()).toFloat() * 70f * d
+            o.x += (o.vx + wobble) * dt
+            o.y += o.vy * dt
+            o.vy += (if (o.kind == 4 || o.kind == 5) -40f else 150f) * d * dt
+            o.vx *= (1f - 0.9f * dt)
+            o.rot += o.vr * dt
+            if (o.y < vt - 60f * d || o.y > vb + 60f * d) continue
+            val a = Math.min(1f, o.life * 1.2f)
+            p.style = Paint.Style.FILL
+            p.color = Color.argb((255 * a).toInt(), Color.red(o.col), Color.green(o.col), Color.blue(o.col))
+            when (o.kind) {
+                0 -> { // foglia
+                    cv.save()
+                    cv.rotate(o.rot, o.x, o.y)
+                    rf.set(o.x - o.sz, o.y - o.sz * 0.5f, o.x + o.sz, o.y + o.sz * 0.5f)
+                    cv.drawOval(rf, p)
+                    p.color = Color.argb((120 * a).toInt(), 40, 60, 20)
+                    cv.drawRect(o.x - o.sz, o.y - 0.5f * d, o.x + o.sz * 0.9f, o.y + 0.5f * d, p)
+                    cv.restore()
+                }
+                1 -> { // petalo
+                    cv.save()
+                    cv.rotate(o.rot, o.x, o.y)
+                    rf.set(o.x - o.sz * 0.6f, o.y - o.sz, o.x + o.sz * 0.6f, o.y + o.sz)
+                    cv.drawOval(rf, p)
+                    cv.restore()
+                }
+                4 -> { // brace
+                    cv.drawCircle(o.x, o.y, o.sz * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).also { it2 -> it2.color = Color.argb((60 * a).toInt(), 255, 120, 20) })
+                    cv.drawCircle(o.x, o.y, o.sz, p)
+                }
+                5 -> { // scintilla
+                    cv.drawRect(o.x - o.sz, o.y - 0.7f * d, o.x + o.sz, o.y + 0.7f * d, p)
+                    cv.drawRect(o.x - 0.7f * d, o.y - o.sz, o.x + 0.7f * d, o.y + o.sz, p)
+                }
+                else -> cv.drawCircle(o.x, o.y, o.sz, p)
+            }
+        }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         running = true
@@ -518,6 +710,32 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         val vt = clipR.top - 140f * d
         val vb = clipR.bottom + 140f * d
         cv.drawRect(0f, 0f, W, H, gp)
+
+        // macchie di terreno
+        for (q in patches) {
+            if (q.y < vt - q.r || q.y > vb + q.r) continue
+            blob(cv, q.x, q.y, q.r, q.c, q.v)
+        }
+        // ruscello
+        if (riverA.isEmpty.not() && vb > py[3] - stepPx && clipR.bottom > 0) {
+            p.shader = null
+            p.style = Paint.Style.STROKE
+            p.strokeCap = Paint.Cap.ROUND
+            p.strokeJoin = Paint.Join.ROUND
+            p.strokeWidth = 34f * d
+            p.color = Color.parseColor("#E5D9AE")
+            cv.drawPath(riverA, p)
+            p.strokeWidth = 25f * d
+            p.color = Color.parseColor("#4FB4E8")
+            cv.drawPath(riverA, p)
+            p.strokeWidth = 9f * d
+            p.color = Color.argb(150, 190, 235, 255)
+            cv.save()
+            cv.translate(-4f * d, 0f)
+            cv.drawPath(riverA, p)
+            cv.restore()
+            p.style = Paint.Style.FILL
+        }
 
         // decorazioni dietro al sentiero
         for (o in decos) {
@@ -543,11 +761,21 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         p.strokeWidth = 27f * d
         p.color = Color.parseColor("#EAD7A8")
         cv.drawPath(path, p)
-        p.strokeWidth = 4f * d
-        p.color = Color.argb(210, 255, 255, 255)
-        p.pathEffect = DashPathEffect(floatArrayOf(14f * d, 12f * d), 0f)
+        p.strokeWidth = 12f * d
+        p.color = Color.argb(38, 120, 90, 40)
+        cv.drawPath(path, p)
+        p.strokeWidth = 3f * d
+        p.color = Color.argb(150, 255, 255, 255)
+        p.pathEffect = DashPathEffect(floatArrayOf(10f * d, 14f * d), 0f)
         cv.drawPath(path, p)
         p.pathEffect = null
+        p.style = Paint.Style.FILL
+        for (q in pebbles) {
+            if (q[1] < vt || q[1] > vb) continue
+            p.color = if (q[3] < 0.5f) Color.parseColor("#9C9488") else Color.parseColor("#C9C1B2")
+            cv.drawCircle(q[0], q[1], q[2], p)
+        }
+        p.style = Paint.Style.STROKE
         // tratto gia' percorso: oro
         p.strokeWidth = 34f * d
         p.color = Color.argb(70, 255, 200, 61)
@@ -605,21 +833,30 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
                 cv.restore()
             }
             shadow(cv, x, y + sz * 0.46f, sz * 0.5f, sz * 0.12f, 70)
-            // base tonda
+            // lastra di pietra con bordo
+            val half = sz * 0.56f
+            rf.set(x - half, y - half * 0.92f, x + half, y + half * 0.92f)
             p.style = Paint.Style.FILL
-            p.color = Color.argb(240, 255, 255, 255)
-            cv.drawCircle(x, y, sz * 0.62f, p)
+            p.color = Color.parseColor("#6E675C")
+            cv.drawRoundRect(RectF(rf.left, rf.top + 6f * d, rf.right, rf.bottom + 6f * d), 20f * d, 20f * d, p)
+            p.color = Color.parseColor("#B7B0A3")
+            cv.drawRoundRect(rf, 20f * d, 20f * d, p)
+            p.color = Color.parseColor("#D4CEC2")
+            cv.drawRoundRect(RectF(rf.left + 4f * d, rf.top + 4f * d, rf.right - 4f * d, rf.centerY()), 16f * d, 16f * d, p)
+            p.color = Color.parseColor("#A39C90")
+            cv.drawRoundRect(RectF(rf.left + 6f * d, rf.centerY(), rf.right - 6f * d, rf.bottom - 5f * d), 14f * d, 14f * d, p)
             p.style = Paint.Style.STROKE
-            p.strokeWidth = 5f * d
-            p.color = if (reached) gold else if (isNext) Color.parseColor("#3FA9F5") else Color.parseColor("#C8D3DE")
-            cv.drawCircle(x, y, sz * 0.62f, p)
+            p.strokeWidth = 4f * d
+            p.color = if (reached) gold else if (isNext) Color.parseColor("#3FA9F5") else Color.argb(0, 0, 0, 0)
+            cv.drawRoundRect(rf, 20f * d, 20f * d, p)
             p.style = Paint.Style.FILL
             if (isNext) {
                 val t = ((now % 1600L) / 1600f)
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = 4f * d
                 p.color = Color.argb((160 * (1f - t)).toInt(), 63, 169, 245)
-                cv.drawCircle(x, y, sz * (0.64f + t * 0.45f), p)
+                rf.set(x - sz * (0.58f + t * 0.4f), y - sz * (0.53f + t * 0.37f), x + sz * (0.58f + t * 0.4f), y + sz * (0.53f + t * 0.37f))
+                cv.drawRoundRect(rf, 24f * d, 24f * d, p)
                 p.style = Paint.Style.FILL
             }
             val res = if (i == 0) R.drawable.ai_wall else msBitmapRes(nodes[i])
@@ -653,6 +890,11 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
                 pill(cv, L.t("Sei qui"), "", ax, ay - a * 1.18f, goldLip)
             }
         }
+        val dtL = if (lastDraw == 0L) 0.016f else Math.min(0.05f, (now - lastDraw) / 1000f)
+        lastDraw = now
+        drawLeaves(cv, dtL, vt, vb)
+        val vg = vig
+        if (vg != null) cv.drawRect(0f, vt, W, vb, vg)
         if (running) postInvalidateOnAnimation()
     }
 
@@ -662,12 +904,25 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         14 -> R.drawable.ms_014
         30 -> R.drawable.ms_030
         60 -> R.drawable.ms_060
-        100, 150, 200, 250, 300 -> R.drawable.ms_100
+        21 -> R.drawable.ms_014
+        45 -> R.drawable.ms_030
+        80 -> R.drawable.ms_060
+        100, 125, 150, 180, 210, 250, 300 -> R.drawable.ms_100
         else -> R.drawable.ms_365
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) return true
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            spawn(ev.x, ev.y, (ev.x - tx) * 8f, (ev.y - ty) * 6f, 2)
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            tx = ev.x
+            ty = ev.y
+            spawn(ev.x, ev.y, 0f, 0f, 3)
+            return true
+        }
+        tx = ev.x
+        ty = ev.y
         if (ev.actionMasked == MotionEvent.ACTION_UP) {
             for (i in 1 until m) {
                 val r = (if (i == m - 1) 80f else 52f) * d

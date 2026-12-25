@@ -20,7 +20,7 @@ import android.widget.TextView
 
 /** Stile dell'app: scuro, colori pieni, pulsanti "a mattone" con il bordo inferiore piu' scuro. */
 object Kit {
-    val bg = Color.parseColor("#EAF3FF")
+    val bg = Color.parseColor("#FFFFFF")
     val surface = Color.parseColor("#FFFFFF")
     val border = Color.parseColor("#DCE6F0")
     val text = Color.parseColor("#1F3347")
