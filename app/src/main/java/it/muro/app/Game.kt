@@ -14,13 +14,27 @@ object Game {
     const val ADS_PER_PASS = 2
     const val TOKEN_COST = 250
     const val TOKEN_MIN = 10
+    const val TOKEN_XL_COST = 600
+    const val TOKEN_XL_MIN = 30
+    const val SHIELD_PACK_COST = 210
 
     /** Gettone Tempo: 10 minuti di feed liberi, guadagnati con i punti. Uno al giorno. */
-    fun buyToken(c: Context): Boolean {
+    fun buyToken(c: Context): Boolean = buyToken(c, TOKEN_COST, TOKEN_MIN)
+
+    fun buyTokenXL(c: Context): Boolean = buyToken(c, TOKEN_XL_COST, TOKEN_XL_MIN)
+
+    private fun buyToken(c: Context, cost: Int, minutes: Int): Boolean {
         if (Gates.tokenUsedToday(c) || Gates.tokenActive(c)) return false
-        if (!spend(c, TOKEN_COST)) return false
+        if (!spend(c, cost)) return false
         Store.setL(c, "tk_day", java.time.LocalDate.now().toEpochDay())
-        Store.setL(c, "tk_until", System.currentTimeMillis() + TOKEN_MIN * 60_000L)
+        Store.setL(c, "tk_until", System.currentTimeMillis() + minutes * 60_000L)
+        Store.setI(c, "tk_min", minutes)
+        return true
+    }
+
+    fun buyShieldPack(c: Context): Boolean {
+        if (!spend(c, SHIELD_PACK_COST)) return false
+        addShields(c, 3)
         return true
     }
 

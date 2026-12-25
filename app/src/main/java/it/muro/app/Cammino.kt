@@ -93,7 +93,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     private val d = ctx.resources.displayMetrics.density
     private val nodes = intArrayOf(0) + Streak.steps
     private val m = nodes.size
-    private val bio = intArrayOf(0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 6, 7)
+    private val bio = intArrayOf(0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 4, 5, 5, 6, 7)
     private val stepPx = 250f * d
     private val topPad = 190f * d
     private val botPad = 190f * d
@@ -148,9 +148,15 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         super.onSizeChanged(w, h, ow, oh)
         val W = w.toFloat()
         val H = h.toFloat()
+        // Il sentiero segue una deriva naturale: niente zig-zag periodici o anelli regolari.
+        // Ogni tappa eredita parte della direzione precedente, con piccole deviazioni organiche.
+        var drift = 0f
+        val rng = java.util.Random(7319L)
         for (i in 0 until m) {
             py[i] = H - botPad - i * stepPx
-            px[i] = if (i == m - 1) W / 2f else W / 2f + Math.sin(i * 1.25 + 0.4).toFloat() * W * 0.26f
+            if (i > 0) drift = (drift * 0.58f + (rng.nextFloat() - 0.5f) * W * 0.34f).coerceIn(-W * 0.30f, W * 0.30f)
+            val broadBend = Math.sin(i * 0.47 + 0.7).toFloat() * W * 0.07f
+            px[i] = (W * 0.5f + drift + broadBend).coerceIn(W * 0.19f, W * 0.81f)
         }
         path.reset()
         path.moveTo(px[0], py[0])

@@ -31,12 +31,25 @@
         <activity
             android:name=".PanelActivity"
             android:exported="true"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTop" />
+
+        <!-- L'icona cambia con la costanza e il livello raggiunto. Una sola variante resta attiva. -->
+        <activity-alias android:name=".IconCalm" android:enabled="true" android:exported="true"
+            android:icon="@drawable/lv_01" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconHappy" android:enabled="false" android:exported="true"
+            android:icon="@drawable/lv_03" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconStrong" android:enabled="false" android:exported="true"
+            android:icon="@drawable/lv_05" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconLegend" android:enabled="false" android:exported="true"
+            android:icon="@drawable/lv_06" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".StreakActivity"

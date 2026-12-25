@@ -1,0 +1,13 @@
+ARGina - modifiche riprese dal progetto fornito
+
+- Cammino: sentiero con deriva organica non periodica e 15 traguardi invece di 11, distribuiti da 1 a 365 giorni.
+- Statistiche: tempo cumulativo recuperato esposto sempre nella Home e nel widget, con formula basata sul tempo giornaliero impostato dall'utente.
+- Widget: Argi più grande e in close-up; widget largo semplificato a serie e tempo recuperato, con sfondo sfumato.
+- Mascotte/icona: quattro icone launcher selezionate in base a serie e livello.
+- Forziere: schermata di apertura a tutto schermo con animazione e reveal del premio.
+- Negozio: pacchetto da 3 Scudi e Gettone Tempo XL da 30 minuti.
+- Blocco app: selettore a rotella con durate da 10 minuti a 24 ore; il motore ora salva la durata precisa in minuti.
+- UI: sfondo sfumato, card con elevazione/ombre e mascotte più grande nella testata Missioni.
+
+Nota verifica: il progetto originale non include gradle wrapper e nell'ambiente non è disponibile Gradle/Android SDK; XML Manifest validato e bilanciamento sintattico dei file Kotlin modificati controllato, ma non è stato possibile eseguire una build APK.
+- Conteggio scrolling spiegato nella Home: mostra le sessioni fermate oggi e chiarisce che tentativi ravvicinati entro 10 minuti fanno parte della stessa sessione.

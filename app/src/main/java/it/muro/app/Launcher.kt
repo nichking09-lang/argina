@@ -64,9 +64,12 @@ object LauncherData {
         return Math.max(0L, u - System.currentTimeMillis())
     }
 
-    fun lockFor(c: Context, pkg: String, hours: Int) {
+    fun lockFor(c: Context, pkg: String, hours: Int) = lockForMinutes(c, pkg, hours * 60)
+
+    /** Durata precisa in minuti, usata dal selettore a rotella. */
+    fun lockForMinutes(c: Context, pkg: String, minutes: Int) {
         val m = lockMap(c)
-        m[pkg] = System.currentTimeMillis() + hours * 3_600_000L
+        m[pkg] = System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L
         saveLocks(c, m)
     }
 

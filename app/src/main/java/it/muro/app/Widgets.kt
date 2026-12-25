@@ -46,7 +46,7 @@ object Widgets {
     }
 
     private fun sig(c: Context): String =
-        listOf(Streak.current(c), Stats.today(c), Stats.minutesToday(c), Game.level(c), Game.shields(c), Argi.exprNow(c).name, L.lang).joinToString("|")
+        listOf(Streak.current(c), Stats.today(c), Stats.minutesTotal(c), Game.level(c), Game.shields(c), Argi.exprNow(c).name, L.lang).joinToString("|")
 
     /** Aggiorna i widget solo se qualcosa e' cambiato. Costa poco: si puo' chiamare spesso. */
     fun refreshIfChanged(c: Context) {
@@ -159,7 +159,12 @@ object Widgets {
 
         // fondo chiaro con un velo di colore in alto, come i widget piu' puliti
         val top = if (fire) Color.parseColor("#FFEBD2") else Color.parseColor("#DFF2FF")
-        p.shader = LinearGradient(0f, 0f, 0f, h * 0.8f, top, Color.WHITE, Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, w, h, top, if (fire) Color.parseColor("#FFF8EC") else Color.parseColor("#F4FBFF"), Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        p.shader = null
+        // alone di luce morbida nell'angolo superiore
+        p.shader = android.graphics.RadialGradient(w * 0.18f, h * 0.18f, Math.max(w, h) * 0.72f,
+            intArrayOf(Color.argb(95, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
 
@@ -169,28 +174,34 @@ object Widgets {
 
         if (!wide) {
             val sz = Math.min(w * 0.88f, h * 0.70f)
-            if (st != null) cv.drawBitmap(st, null, RectF((w - sz) / 2f, h * 0.03f, (w - sz) / 2f + sz, h * 0.03f + sz), pt)
+            if (st != null) cv.drawBitmap(st, android.graphics.Rect(0, 0, st.width, (st.height * 0.78f).toInt()),
+                RectF((w - sz) / 2f, h * 0.01f, (w - sz) / 2f + sz, h * 0.01f + sz), pt)
             val label = if (n == 0) L.t("Inizia oggi") else if (n == 1) L.t("1 giorno") else L.f("%d giorni", n)
             fit(ctx, cv, label, w * 0.09f, h * 0.835f, w * 0.82f, h * 0.075f, ink, false, true)
             val nx = nextStep(n)
             rowBar(cv, p, w * 0.09f, h * 0.87f, w * 0.82f, h * 0.075f, n.toFloat() / nx, accent)
         } else {
-            val sz = Math.min(h * 1.02f, w * 0.40f)
-            if (st != null) cv.drawBitmap(st, null, RectF(w * 0.015f, h * 0.02f, w * 0.015f + sz, h * 0.02f + sz), pt)
-            val x0 = Math.max(sz + w * 0.03f, w * 0.40f)
+            val sz = Math.min(h * 1.18f, w * 0.46f)
+            if (st != null) {
+                // Close-up: Argi diventa il fulcro del widget, senza schiacciarsi nelle statistiche.
+                cv.save()
+                cv.clipRect(0f, 0f, w * 0.43f, h)
+                cv.drawBitmap(st, android.graphics.Rect(0, 0, st.width, (st.height * 0.78f).toInt()),
+                    RectF(-w * 0.055f, -h * 0.055f, -w * 0.055f + sz * 1.22f, -h * 0.055f + sz * 1.22f), pt)
+                cv.restore()
+            }
+            val x0 = Math.max(sz * 0.78f + w * 0.025f, w * 0.40f)
             val x1 = w * 0.955f
-            val rows = 4
-            val rh = h * 0.215f
+            val rows = 2
+            val rh = h * 0.36f
             val y0 = (h - rh * rows) / 2f
             val nx = nextStep(n)
-            val fracs = floatArrayOf(n.toFloat() / nx, Stats.minutesToday(ctx) / 60f, Game.progress(ctx), Math.min(Game.shields(ctx), 5) / 5f)
-            val cols = intArrayOf(Color.parseColor("#2BD9A0"), Color.parseColor("#FF8A1F"), Color.parseColor("#3FA9F5"), Color.parseColor("#2BD9A0"))
-            val ico = intArrayOf(R.drawable.ai_flame, R.drawable.ai_target, R.drawable.ai_coin, R.drawable.ai_shield)
+            val fracs = floatArrayOf(n.toFloat() / nx, Stats.minutesTotal(ctx) / (Stats.baseline(ctx) * 30f).coerceAtLeast(1f))
+            val cols = intArrayOf(Color.parseColor("#2BD9A0"), Color.parseColor("#FF9B42"))
+            val ico = intArrayOf(R.drawable.ai_flame, R.drawable.ai_target)
             val vals = arrayOf(
-                if (n == 0) "0" else "" + n,
-                Stats.hours(Stats.minutesToday(ctx)),
-                L.f("Lv %d", Game.level(ctx)),
-                "" + Game.shields(ctx)
+                if (n == 0) "0" else L.f("%d gg", n),
+                Stats.hours(Stats.minutesTotal(ctx))
             )
             val isz = rh * 0.80f
             val tw = (x1 - x0) * 0.24f

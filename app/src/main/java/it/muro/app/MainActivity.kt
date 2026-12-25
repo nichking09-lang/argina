@@ -749,14 +749,41 @@ open class MainActivity : Activity() {
     }
 
     private fun askLock(a: LauncherData.App, hrs: Int) {
-        android.app.AlertDialog.Builder(this)
-            .setMessage(L.f("Bloccare %s per %d ore?", a.label, hrs))
+        val options = intArrayOf(10, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440)
+        val labels = arrayOf("10 min", "20 min", "30 min", "45 min", "1 ora", "1 h 30", "2 ore", "3 ore", "4 ore", "6 ore", "8 ore", "12 ore", "24 ore")
+        val start = when {
+            hrs <= 0 -> 4
+            hrs >= 24 -> options.lastIndex
+            else -> options.indices.minByOrNull { kotlin.math.abs(options[it] - hrs * 60) } ?: 4
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(12), dp(24), dp(4))
+        }
+        val title = tv(L.t("Scegli per quanto bloccarla"), 17f, Ui.ink, Ui.medium())
+        title.gravity = Gravity.CENTER
+        wrap.addView(title)
+        val wheel = android.widget.NumberPicker(this).apply {
+            minValue = 0
+            maxValue = labels.lastIndex
+            displayedValues = labels
+            value = start
+            wrapSelectorWheel = true
+            descendantFocusability = android.widget.NumberPicker.FOCUS_BLOCK_DESCENDANTS
+        }
+        wrap.addView(wheel, LinearLayout.LayoutParams(dp(220), dp(150)))
+        val dlg = android.app.AlertDialog.Builder(this)
+            .setTitle(a.label)
+            .setView(wrap)
             .setPositiveButton(L.t("Blocca")) { _, _ ->
-                LauncherData.lockFor(this, a.pkg, hrs)
+                val minutes = options[wheel.value]
+                LauncherData.lockForMinutes(this, a.pkg, minutes)
                 showSheetSoft(a)
             }
-            .setNegativeButton(L.t("No"), null)
-            .show()
+            .setNegativeButton(L.t("Annulla"), null)
+            .create()
+        dlg.show()
     }
 
     private fun showSheetSoft(a: LauncherData.App) {
