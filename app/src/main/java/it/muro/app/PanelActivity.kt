@@ -217,12 +217,13 @@ class PanelActivity : Activity() {
     private fun buildTabs() {
         navRow.removeAllViews()
         val names = arrayOf(L.t("Oggi"), L.t("Cammino"), L.t("Missioni"), L.t("Blocchi"), L.t("Impostazioni"))
-        val tops = intArrayOf("#9FD4FF", "#A9E6A0", "#FFD39A", "#9BEBD0", "#C6B8FF")
-        val mids = intArrayOf("#D6ECFF", "#DDF6D3", "#FFEBCB", "#D9F7EC", "#E8E2FF")
-        val bots = intArrayOf("#FFF1DC", "#E6F7FF", "#FFE3EC", "#E3F2FF", "#FFE8F4")
-        val blobs = intArrayOf("#66B7FF", "#6FD36B", "#FFB04A", "#3FD3A6", "#9D86FF")
+        val tops = arrayOf("#9FD4FF", "#A9E6A0", "#FFD39A", "#9BEBD0", "#C6B8FF")
+        val mids = arrayOf("#D6ECFF", "#DDF6D3", "#FFEBCB", "#D9F7EC", "#E8E2FF")
+        val bots = arrayOf("#FFF1DC", "#E6F7FF", "#FFE3EC", "#E3F2FF", "#FFE8F4")
+        val blobs = arrayOf("#66B7FF", "#6FD36B", "#FFB04A", "#3FD3A6", "#9D86FF")
         val ti = Math.min(tab, tops.size - 1)
-        rootV.background = SoftBg(Color.parseColor(tops[ti]), Color.parseColor(mids[ti]), Color.parseColor(bots[ti]), Color.argb(110, Color.red(Color.parseColor(blobs[ti])), Color.green(Color.parseColor(blobs[ti])), Color.blue(Color.parseColor(blobs[ti]))), Color.argb(80, 255, 150, 190))
+        val bc = Color.parseColor(blobs[ti])
+        rootV.background = SoftBg(Color.parseColor(tops[ti]), Color.parseColor(mids[ti]), Color.parseColor(bots[ti]), Color.argb(110, Color.red(bc), Color.green(bc), Color.blue(bc)), Color.argb(80, 255, 150, 190))
         for (i in names.indices) {
             val icon = when (i) {
                 0 -> IconView(this, Ic.HOME, Kit.fire, Color.parseColor("#8A3F00"))
