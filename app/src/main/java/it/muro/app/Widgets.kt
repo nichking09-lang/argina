@@ -114,13 +114,13 @@ object Widgets {
         try {
             val ctx = c.applicationContext
             L.init(ctx)
+            AppIcon.refresh(ctx)
             val mgr = AppWidgetManager.getInstance(ctx)
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, StreakWidget::class.java))) {
                 val v = RemoteViews(ctx.packageName, R.layout.widget_streak)
                 val sz = sizeOf(ctx, mgr, id, 420, 420)
                 v.setImageViewBitmap(R.id.art, art(ctx, sz[0], sz[1], false))
                 v.setOnClickPendingIntent(R.id.root, open(ctx))
-                v.setOnClickPendingIntent(R.id.poke, pokePI(ctx, StreakWidget::class.java))
                 mgr.updateAppWidget(id, v)
             }
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, StatsWidget::class.java))) {
@@ -128,7 +128,6 @@ object Widgets {
                 val sz = sizeOf(ctx, mgr, id, 840, 420)
                 v.setImageViewBitmap(R.id.art, art(ctx, sz[0], sz[1], true))
                 v.setOnClickPendingIntent(R.id.root, open(ctx))
-                v.setOnClickPendingIntent(R.id.poke, pokePI(ctx, StatsWidget::class.java))
                 mgr.updateAppWidget(id, v)
             }
         } catch (e: Exception) {
@@ -178,128 +177,98 @@ object Widgets {
         cv.drawBitmap(bmp, src, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
+    private fun cover(cv: Canvas, bmp: Bitmap, dst: RectF, fx: Float, fy: Float, zoom: Float) {
+        val bw = bmp.width.toFloat()
+        val bh = bmp.height.toFloat()
+        val sc = Math.max(dst.width() / bw, dst.height() / bh) * zoom
+        val sw = Math.min(bw, dst.width() / sc)
+        val sh = Math.min(bh, dst.height() / sc)
+        val l = (fx * bw - sw / 2f).coerceIn(0f, bw - sw)
+        val t = (fy * bh - sh / 2f).coerceIn(0f, bh - sh)
+        cv.drawBitmap(bmp, android.graphics.Rect(l.toInt(), t.toInt(), (l + sw).toInt(), (t + sh).toInt()), dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+
+    private val goodPoses = arrayOf("happy", "celebrate", "dance", "wave", "thumb", "flag", "sunglasses", "crown", "wall", "hourglass", "shield", "treasure", "sideways", "peek")
+    private val sadPoses = arrayOf("sad", "alone", "droop", "lying", "rain", "worried", "sleep", "cold", "broken", "hungry", "cloud", "yawn", "hot", "corner")
+    private val badPoses = arrayOf("angry", "suspicious", "crossed", "stare", "shocked", "stare")
+
     fun art(ctx: Context, w: Int, h: Int, wide: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val n = Streak.current(ctx)
-        val poke = pokeActive(ctx)
         val base = Argi.exprNow(ctx)
         val grp = group(base)
-        val seed = (System.currentTimeMillis() / (3L * 3600_000L)).toInt() + (if (wide) 1 else 0)
-        val goodList = arrayOf(Expr.HAPPY, Expr.JOY, Expr.PROUD, Expr.SHY, Expr.SURPRISED, if (n >= 5) Expr.FIRE else Expr.HAPPY)
-        val sadList = arrayOf(Expr.SAD, Expr.WORRIED, Expr.SLEEPY)
-        val badList = arrayOf(Expr.IRRITATED, Expr.ANGRY, Expr.SUSPICIOUS, Expr.FURIOUS)
-        val expr = if (poke) Expr.JOY else when (grp) {
-            2 -> badList[Math.abs(seed) % badList.size]
-            1 -> sadList[Math.abs(seed) % sadList.size]
-            else -> if (base == Expr.FIRE) Expr.FIRE else goodList[Math.abs(seed) % goodList.size]
-        }
-        val mode = if (poke) 0 else Math.abs(seed / 2) % 3
+        val seed = Math.abs((System.currentTimeMillis() / (3L * 3600_000L)).toInt() * 31 + (if (wide) 7 else 0) + n)
         val theme = Game.themeSel(ctx)
-        val c1: Int
-        val c2: Int
-        if (poke) {
-            c1 = Color.parseColor("#C25A00"); c2 = Color.parseColor("#FFC83D")
-        } else if (grp == 2) {
-            c1 = Color.parseColor("#4A0F18"); c2 = Color.parseColor("#D2453F")
-        } else if (grp == 1) {
-            c1 = Color.parseColor("#232B3A"); c2 = Color.parseColor("#5E7089")
-        } else when (theme) {
-            1 -> { c1 = Color.parseColor("#6A2380"); c2 = Color.parseColor("#FF7A45") }
-            2 -> { c1 = Color.parseColor("#090C2B"); c2 = Color.parseColor("#4A32A0") }
-            3 -> { c1 = Color.parseColor("#0C4429"); c2 = Color.parseColor("#4FB06B") }
-            else -> if (n >= 5) { c1 = Color.parseColor("#7A2E08"); c2 = Color.parseColor("#FF8A1F") } else { c1 = Color.parseColor("#0E3A66"); c2 = Color.parseColor("#1FA3C9") }
+
+        // posa del giorno secondo l'umore
+        val list = ArrayList<String>()
+        for (x in when (grp) { 2 -> badPoses; 1 -> sadPoses; else -> goodPoses }) list.add(x)
+        if (grp == 0 && n >= 5) { list.add("flame"); list.add("flame") }
+        if (grp == 0 && n >= 14) { list.add("gold"); list.add("crown") }
+        if (grp == 0 && n >= 7) list.add("climb")
+        val pose = list[seed % list.size]
+        val mode = (seed / 3) % 4 // 0 viso intero, 1 solo occhi, 2 posa intera, 3 posa intera
+
+        // sfondo
+        val bgName = when {
+            theme == 1 -> "bg_sunrise"
+            theme == 2 -> "bg_night"
+            theme == 3 -> "bg_forest"
+            grp == 2 -> if (seed % 2 == 0) "bg_magma" else "bg_storm"
+            grp == 1 -> arrayOf("bg_storm", "bg_night", "bg_icy")[seed % 3]
+            n >= 14 -> "bg_golden"
+            else -> arrayOf("bg_cobalt", "bg_sunrise", "bg_teal", "bg_mint", "bg_rose", "bg_lavender")[seed % 6]
         }
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val rr = Math.min(w, h) * 0.16f
         val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val rr = Math.min(w, h) * 0.16f
         val clip = Path()
         clip.addRoundRect(box, rr, rr, Path.Direction.CW)
         cv.clipPath(clip)
+        val bgB = ArtPack.get(ctx, if (wide) bgName + "_wide_01" else bgName + "_01") ?: ArtPack.get(ctx, bgName + "_01")
+        if (bgB != null) cover(cv, bgB, box, 0.5f, 0.5f, 1f) else {
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#0E3A66"), Color.parseColor("#1FA3C9"), Shader.TileMode.CLAMP)
+            cv.drawRect(box, p)
+            p.shader = null
+        }
 
-        p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), c1, c2, Shader.TileMode.CLAMP)
+        val face = ArtPack.get(ctx, "face_" + pose + "_01")
+        val full = ArtPack.get(ctx, "pose_" + pose + "_01")
+        if (mode == 0 && face != null) {
+            cover(cv, face, box, 0.5f, 0.45f, 1f)
+        } else if (mode == 1) {
+            val eyes = ArtPack.get(ctx, String.format("eyes_%02d", 1 + (seed % 6)))
+            if (eyes != null) {
+                val ew = w * 1.02f
+                val eh = ew * eyes.height / eyes.width
+                val ey = h * (if (wide) 0.30f else 0.34f)
+                cv.drawBitmap(eyes, null, RectF(-w * 0.01f, ey - eh / 2f, -w * 0.01f + ew, ey + eh / 2f), p)
+            }
+        } else if (full != null) {
+            val ph = if (wide) h * 1.08f else h * 0.80f
+            val pw = ph * full.width / full.height
+            val x0 = if (wide) w - pw * 0.95f else (w - pw) / 2f
+            val y0 = if (wide) h - ph * 0.97f else h * 0.02f
+            cv.drawBitmap(full, null, RectF(x0, y0, x0 + pw, y0 + ph), p)
+        }
+
+        // velo per far leggere il testo + profondita'
+        p.shader = LinearGradient(0f, h * 0.45f, 0f, h.toFloat(), Color.argb(0, 4, 12, 30), Color.argb(215, 4, 12, 30), Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        p.shader = android.graphics.RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f, Color.argb(0, 0, 0, 0), Color.argb(80, 0, 0, 0), Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
 
-        val st = Argi.still(ctx, expr)
-        val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (st != null) {
-            if (mode == 0) {
-                // il viso riempie tutto lo sfondo
-                crop(cv, st, box, 0.5f, 0.40f, if (wide) 0.62f else 0.50f)
-            } else if (mode == 1) {
-                // solo gli occhi, enormi
-                crop(cv, st, box, 0.5f, 0.375f, if (wide) 0.50f else 0.40f)
-            } else {
-                // tutto Argi, grande, che esce dal bordo
-                val sz = if (wide) h * 1.25f else w * 0.95f
-                val x0 = if (wide) w - sz * 0.88f else (w - sz) / 2f
-                val y0 = if (wide) h - sz * 0.92f else h * 0.02f
-                cv.drawBitmap(st, null, RectF(x0, y0, x0 + sz, y0 + sz), pt)
-            }
-        }
-        // velo colore: legge meglio il testo e da' profondita'
-        p.shader = if (wide) LinearGradient(0f, 0f, w * 0.75f, 0f, Color.argb(if (mode == 2) 60 else 200, Color.red(c1), Color.green(c1), Color.blue(c1)), Color.argb(0, Color.red(c1), Color.green(c1), Color.blue(c1)), Shader.TileMode.CLAMP)
-        else LinearGradient(0f, h * 0.35f, 0f, h.toFloat(), Color.argb(0, Color.red(c1), Color.green(c1), Color.blue(c1)), Color.argb(235, Color.red(c1), Color.green(c1), Color.blue(c1)), Shader.TileMode.CLAMP)
-        cv.drawRect(box, p)
-        // vignetta
-        p.shader = android.graphics.RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.75f, Color.argb(0, 0, 0, 0), Color.argb(90, 0, 0, 0), Shader.TileMode.CLAMP)
-        cv.drawRect(box, p)
-        // fascio di luce dall'alto
-        p.shader = LinearGradient(0f, 0f, w * 0.5f, h * 0.7f, Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
-        val beam = Path()
-        beam.moveTo(w * 0.05f, 0f)
-        beam.lineTo(w * 0.42f, 0f)
-        beam.lineTo(w * 0.70f, h.toFloat())
-        beam.lineTo(w * 0.22f, h.toFloat())
-        beam.close()
-        cv.drawPath(beam, p)
-        p.shader = null
-        // bokeh
-        val rb = java.util.Random(seed.toLong())
-        for (i in 0 until 6) {
-            p.color = Color.argb(22 + rb.nextInt(22), 255, 255, 255)
-            cv.drawCircle(rb.nextFloat() * w, rb.nextFloat() * h, Math.min(w, h) * (0.03f + rb.nextFloat() * 0.07f), p)
-        }
-        if (poke) {
-            for (i in 0 until 14) {
-                p.color = Color.argb(220, 255, 240, 160)
-                val sx = rb.nextFloat() * w
-                val sy = rb.nextFloat() * h
-                val q = Math.min(w, h) * (0.012f + rb.nextFloat() * 0.02f)
-                cv.drawRect(sx - q * 2.2f, sy - q * 0.5f, sx + q * 2.2f, sy + q * 0.5f, p)
-                cv.drawRect(sx - q * 0.5f, sy - q * 2.2f, sx + q * 0.5f, sy + q * 2.2f, p)
-            }
-        }
-
-        // testi: serie e tempo risparmiato
+        // testo: solo il tempo risparmiato
         val white = Color.WHITE
-        val soft = Color.argb(230, 255, 255, 255)
-        val fl = ArtCache.get(ctx, R.drawable.ai_flame)
-        val num = if (n == 0) L.t("Inizia oggi") else "" + n
-        val unit = if (n == 0) "" else if (n == 1) L.t("giorno di serie") else L.t("giorni di serie")
-        val tot = L.f("circa %s risparmiate", Stats.hours(Stats.minutesTotal(ctx)))
-        val tod = L.f("oggi %s", Stats.hours(Stats.minutesToday(ctx)))
-        if (!wide) {
-            val x0 = w * 0.08f
-            if (fl != null) cv.drawBitmap(fl, null, RectF(x0, h * 0.60f, x0 + h * 0.15f, h * 0.60f + h * 0.15f), pt)
-            fit(ctx, cv, num, x0 + h * 0.17f, h * 0.735f, w * 0.7f, h * 0.17f, white, false, true)
-            fit(ctx, cv, unit, x0, h * 0.815f, w * 0.84f, h * 0.06f, soft, false, false)
-            val chip = RectF(x0, h * 0.85f, w - x0, h * 0.85f + h * 0.095f)
-            p.color = Color.argb(70, 255, 255, 255)
-            cv.drawRoundRect(chip, h * 0.05f, h * 0.05f, p)
-            fit(ctx, cv, tot, x0 + h * 0.03f, h * 0.85f + h * 0.067f, w * 0.84f - h * 0.06f, h * 0.05f, white, false, true)
-        } else {
-            val x0 = w * 0.06f
-            if (fl != null) cv.drawBitmap(fl, null, RectF(x0, h * 0.14f, x0 + h * 0.26f, h * 0.14f + h * 0.26f), pt)
-            fit(ctx, cv, num, x0 + h * 0.30f, h * 0.40f, w * 0.40f, h * 0.30f, white, false, true)
-            fit(ctx, cv, unit, x0 + 0f, h * 0.54f, w * 0.46f, h * 0.09f, soft, false, false)
-            val chip = RectF(x0, h * 0.62f, x0 + w * 0.48f, h * 0.62f + h * 0.2f)
-            p.color = Color.argb(70, 255, 255, 255)
-            cv.drawRoundRect(chip, h * 0.1f, h * 0.1f, p)
-            fit(ctx, cv, tot, x0 + h * 0.06f, h * 0.62f + h * 0.085f, w * 0.48f - h * 0.12f, h * 0.075f, white, false, true)
-            fit(ctx, cv, tod, x0 + h * 0.06f, h * 0.62f + h * 0.165f, w * 0.48f - h * 0.12f, h * 0.06f, soft, false, false)
-        }
+        val soft = Color.argb(225, 255, 255, 255)
+        val big = Stats.hours(Stats.minutesTotal(ctx))
+        val cap = L.t("tempo risparmiato")
+        val x0 = w * (if (wide) 0.06f else 0.08f)
+        val mw = w * (if (wide) 0.5f else 0.84f)
+        fit(ctx, cv, big, x0, h * 0.86f, mw, h * (if (wide) 0.26f else 0.17f), white, false, true)
+        fit(ctx, cv, cap, x0, h * 0.945f, mw, h * 0.07f, soft, false, false)
         return bmp
     }
 }

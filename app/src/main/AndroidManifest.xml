@@ -31,12 +31,48 @@
         <activity
             android:name=".PanelActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop" />
+
+        <!-- Icona dell'app: il muro resta sempre, cambiano colore e badge secondo come stai andando -->
+        <activity-alias android:name=".IconMain" android:enabled="true" android:exported="true" android:icon="@drawable/ic_launcher" android:label="@string/app_name" android:targetActivity=".PanelActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:name=".IconHot" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_hot" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:name=".IconGold" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_gold" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:name=".IconCold" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_cold" android:label="@string/app_name" android:targetActivity=".PanelActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <!-- Riquadri rapidi: blocca l'app che stai usando per 1, 2 o 3 ore -->
+        <service android:name=".QuickLock1" android:exported="true" android:icon="@drawable/ic_stat" android:label="@string/tile_lock_1h" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".QuickLock2" android:exported="true" android:icon="@drawable/ic_stat" android:label="@string/tile_lock_2h" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".QuickLock3" android:exported="true" android:icon="@drawable/ic_stat" android:label="@string/tile_lock_3h" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
 
         <activity
             android:name=".StreakActivity"
@@ -66,7 +102,7 @@
         <!-- Elenco app con blocchi e ritardi (modalita' solo blocchi) -->
         <activity
             android:name=".ManageActivity"
-            android:exported="false"
+            android:exported="true"
             android:windowSoftInputMode="adjustResize" />
 
         <receiver

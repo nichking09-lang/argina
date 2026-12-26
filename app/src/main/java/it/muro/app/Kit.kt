@@ -499,3 +499,30 @@ class WindView(c: Context) : View(c) {
         if (running) postInvalidateOnAnimation()
     }
 }
+
+/** Sfondo sfumato con macchie di colore morbide: niente bianco piatto. */
+class SoftBg(private val top: Int, private val mid: Int, private val bot: Int, private val a: Int, private val b: Int) : android.graphics.drawable.Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(cv: Canvas) {
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(top, mid, bot), floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h, p)
+        blob(cv, w * 0.95f, h * 0.12f, w * 0.75f, a)
+        blob(cv, w * 0.02f, h * 0.55f, w * 0.7f, b)
+        blob(cv, w * 0.85f, h * 0.95f, w * 0.8f, a)
+        p.shader = null
+    }
+
+    private fun blob(cv: Canvas, x: Float, y: Float, r: Float, col: Int) {
+        p.shader = android.graphics.RadialGradient(x, y, r, col, Color.argb(0, Color.red(col), Color.green(col), Color.blue(col)), android.graphics.Shader.TileMode.CLAMP)
+        cv.drawCircle(x, y, r, p)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Suppress("DEPRECATION")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+}

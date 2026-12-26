@@ -4,4 +4,13 @@
     <string name="access_desc">Argina closes Shorts, Reels, TikTok feeds and adult content, locks the apps you choose, and protects its own settings. It reads only screen labels and browser addresses on this phone and never stores or sends them.</string>
     <string name="widget_streak_desc">Your streak without scrolling, with Argi</string>
     <string name="widget_stats_desc">Today\'s results and your streak</string>
+    <string name="sc_lock_1h">1 h</string>
+    <string name="sc_lock_1h_long">Block an app · 1 h</string>
+    <string name="tile_lock_1h">Lock app 1 h</string>
+    <string name="sc_lock_2h">2 h</string>
+    <string name="sc_lock_2h_long">Block an app · 2 h</string>
+    <string name="tile_lock_2h">Lock app 2 h</string>
+    <string name="sc_lock_3h">3 h</string>
+    <string name="sc_lock_3h_long">Block an app · 3 h</string>
+    <string name="tile_lock_3h">Lock app 3 h</string>
 </resources>

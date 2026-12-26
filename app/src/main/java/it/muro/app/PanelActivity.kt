@@ -217,8 +217,12 @@ class PanelActivity : Activity() {
     private fun buildTabs() {
         navRow.removeAllViews()
         val names = arrayOf(L.t("Oggi"), L.t("Cammino"), L.t("Missioni"), L.t("Blocchi"), L.t("Impostazioni"))
-        val tints = intArrayOf(Color.parseColor("#D3ECFF"), Color.parseColor("#D8F3D2"), Color.parseColor("#FFE8C4"), Color.parseColor("#D6F5E8"), Color.parseColor("#E6E0FF"))
-        rootV.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tints[Math.min(tab, tints.size - 1)], Color.parseColor("#F4F9FF"), Kit.bg))
+        val tops = intArrayOf("#9FD4FF", "#A9E6A0", "#FFD39A", "#9BEBD0", "#C6B8FF")
+        val mids = intArrayOf("#D6ECFF", "#DDF6D3", "#FFEBCB", "#D9F7EC", "#E8E2FF")
+        val bots = intArrayOf("#FFF1DC", "#E6F7FF", "#FFE3EC", "#E3F2FF", "#FFE8F4")
+        val blobs = intArrayOf("#66B7FF", "#6FD36B", "#FFB04A", "#3FD3A6", "#9D86FF")
+        val ti = Math.min(tab, tops.size - 1)
+        rootV.background = SoftBg(Color.parseColor(tops[ti]), Color.parseColor(mids[ti]), Color.parseColor(bots[ti]), Color.argb(110, Color.red(Color.parseColor(blobs[ti])), Color.green(Color.parseColor(blobs[ti])), Color.blue(Color.parseColor(blobs[ti]))), Color.argb(80, 255, 150, 190))
         for (i in names.indices) {
             val icon = when (i) {
                 0 -> IconView(this, Ic.HOME, Kit.fire, Color.parseColor("#8A3F00"))
@@ -257,6 +261,7 @@ class PanelActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ClockGuard.check(this)
+        AppIcon.refresh(this)
         Morning.schedule(this)
         refreshMessage()
         lastSig = ""
@@ -689,7 +694,7 @@ class PanelActivity : Activity() {
         c.addView(btn((if (admin) "✓ " else "") + L.t("1 · Protezione dalla rimozione (facoltativa)")) {
             disclose(
                 "consent_admin", L.t("Protezione dalla rimozione"),
-                L.t("Argina diventa amministratore del dispositivo, così non si disinstalla con un tocco. Puoi sempre rimuoverlo: chiedi lo sblocco dentro Argina e aspetti 30 minuti. Argina non può cancellare i tuoi dati né controllare il telefono.")
+                L.t("Argina diventa amministratore del dispositivo, così non si disinstalla con un tocco. Puoi sempre rimuoverlo: chiedi lo sblocco dentro Argina e aspetti 1 ora. Argina non può cancellare i tuoi dati né controllare il telefono.")
             ) {
                 val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminCn())
@@ -1198,15 +1203,6 @@ class PanelActivity : Activity() {
                 refreshNow()
             } else toast(L.t("Non hai abbastanza punti"))
         }
-        val tokenBusy = Gates.tokenUsedToday(this) || Gates.tokenActive(this)
-        shopRow(c, R.drawable.ai_star, L.f("Gettone Tempo · %d minuti", Game.TOKEN_MIN), L.t("Feed liberi, guadagnati da te."), Game.TOKEN_COST,
-            pts >= Game.TOKEN_COST && !tokenBusy, if (Gates.tokenActive(this)) L.t("Attivo adesso") else if (tokenBusy) L.t("Già usato oggi") else "", "", { explainToken() }) {
-            if (Gates.tokenUsedToday(this)) toast(L.t("Hai già preso il gettone oggi"))
-            else if (Game.buyToken(this)) {
-                toast(L.f("Gettone attivo: %d minuti liberi", Game.TOKEN_MIN))
-                refreshNow()
-            } else toast(L.t("Non hai abbastanza punti"))
-        }
         val boostOn = Game.boostLeftMs(this) > 0L
         shopRow(c, R.drawable.ai_party, L.t("Punti doppi · 24 ore"), L.t("Ogni punto vale il doppio."), Game.BOOST_COST,
             pts >= Game.BOOST_COST && !boostOn, if (boostOn) L.t("Attivo adesso") else "", "", { explain(L.t("Punti doppi"), L.t("Per 24 ore ogni punto che guadagni vale il doppio: missioni, baule, giorni puliti.")) }) {
@@ -1293,7 +1289,35 @@ class PanelActivity : Activity() {
             startActivity(Intent(this, ManageActivity::class.java))
         })
 
-        val pau = card(L.t("Recupero"), L.t("Attesa 1 min · 10 min · 1 ogni ora"), Gates.pause)
+        val sch = card(L.t("Orari protetti"), if (Schedule.active(this)) L.f("Attivi adesso fino alle %s", Schedule.fmt(Schedule.endMin(this))) else L.t("Feed e Reels restano chiusi in queste ore. Per vederli: 5 minuti di attesa."), null)
+        val sOn = Schedule.on(this)
+        val inSched = Schedule.active(this)
+        sch.addView(text(L.f("Dalle %s alle %s", Schedule.fmt(Schedule.startMin(this)), Schedule.fmt(Schedule.endMin(this))), 15f, fg, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
+        if (inSched) {
+            sch.addView(text(L.t("Durante la fascia non si può modificare."), 13f, dim))
+        } else {
+            sch.addView(btn(if (sOn) L.t("Disattiva orari protetti") else L.t("Attiva orari protetti"), primary = !sOn) {
+                Schedule.set(this, !sOn, Schedule.startMin(this), Schedule.endMin(this))
+                lastSig = ""
+                refresh()
+            })
+            sch.addView(btn(L.t("Cambia inizio")) {
+                android.app.TimePickerDialog(this, { _, h, m ->
+                    Schedule.set(this, Schedule.on(this), h * 60 + m, Schedule.endMin(this))
+                    lastSig = ""
+                    refresh()
+                }, Schedule.startMin(this) / 60, Schedule.startMin(this) % 60, true).show()
+            })
+            sch.addView(btn(L.t("Cambia fine")) {
+                android.app.TimePickerDialog(this, { _, h, m ->
+                    Schedule.set(this, Schedule.on(this), Schedule.startMin(this), h * 60 + m)
+                    lastSig = ""
+                    refresh()
+                }, Schedule.endMin(this) / 60, Schedule.endMin(this) % 60, true).show()
+            })
+        }
+
+        val pau = card(L.t("Recupero"), if (Schedule.active(this)) L.t("Fascia protetta: attesa 5 min · 10 min · 1 ogni ora") else L.t("Attesa 1 min · 10 min · 1 ogni ora"), Gates.pause)
         when (Gates.pause.state(this)) {
             GState.IDLE -> pau.addView(btn(L.t("Richiedi recupero")) {
                 Gates.pause.request(this)
@@ -1318,7 +1342,7 @@ class PanelActivity : Activity() {
             else -> {}
         }
 
-        val unl = card(L.t("Sblocco e disattivazione"), L.t("Attesa 30 min · poi 5 min"), Gates.unlock)
+        val unl = card(L.t("Sblocco e disattivazione"), L.t("Attesa 1 ora · poi 5 min"), Gates.unlock)
         when (Gates.unlock.state(this)) {
             GState.IDLE -> unl.addView(btn(L.t("Richiedi sblocco")) {
                 Gates.unlock.request(this)
@@ -1356,6 +1380,15 @@ class PanelActivity : Activity() {
 
         c.addView(text(L.t("Tempo che ci perdevi"), 15f, fg, true).also { it.layoutParams = lp(16) })
         c.addView(btn(L.f("Prima: %s al giorno · cambia", Stats.hours(Stats.baseline(this)))) { askBaseline() })
+
+        c.addView(text(L.t("Icona dell'app"), 15f, fg, true).also { it.layoutParams = lp(16) })
+        c.addView(btn((if (AppIcon.enabled(this)) "✓ " else "") + L.t("Cambia con i tuoi risultati")) {
+            Store.setB(this, "icon_dyn_off", AppIcon.enabled(this))
+            AppIcon.refresh(this, true)
+            lastSig = ""
+            refresh()
+        })
+        c.addView(text(L.t("Il muro resta sempre: cambiano colore e badge."), 13f, dim))
 
         val mode = Modes.get(this)
         c.addView(text(L.t("Modalità"), 15f, fg, true).also { it.layoutParams = lp(16) })
@@ -1449,7 +1482,7 @@ class PanelActivity : Activity() {
 
     private fun confirmArm() {
         AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-            .setMessage(L.t("Per toglierlo servirà lo sblocco con 30 minuti di attesa. Continuare?"))
+            .setMessage(L.t("Per toglierlo servirà lo sblocco con 1 ora di attesa. Continuare?"))
             .setPositiveButton(L.t("Attiva")) { _, _ ->
                 Gates.resetAll(this)
                 Store.setB(this, "armed", true)

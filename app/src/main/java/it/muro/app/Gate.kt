@@ -18,6 +18,8 @@ class Gate(
     val cooldownMs: Long = 0L
 ) {
     private val claimWindow = 10 * 60_000L
+    var dyn: ((Context) -> Long)? = null
+    private fun dl(c: Context): Long = dyn?.invoke(c) ?: delayMs
 
     private fun today(): Long = LocalDate.now().toEpochDay()
 
@@ -40,7 +42,7 @@ class Gate(
         if (now < until(c)) return GState.ACTIVE
         val r = req(c)
         if (r > 0) {
-            val ready = r + delayMs
+            val ready = r + dl(c)
             if (now < ready) return GState.WAITING
             if (now < ready + claimWindow) return GState.READY
         }
@@ -52,8 +54,8 @@ class Gate(
         val now = System.currentTimeMillis()
         return when (state(c)) {
             GState.ACTIVE -> until(c) - now
-            GState.WAITING -> req(c) + delayMs - now
-            GState.READY -> req(c) + delayMs + claimWindow - now
+            GState.WAITING -> req(c) + dl(c) - now
+            GState.READY -> req(c) + dl(c) + claimWindow - now
             GState.LIMIT -> cooldownLeft(c)
             else -> 0L
         }
@@ -63,7 +65,7 @@ class Gate(
         if (state(c) != GState.IDLE) return
         Store.setL(c, key + "_len", customLenMs)
         Store.setL(c, key + "_req", System.currentTimeMillis())
-        if (delayMs == 0L) claim(c)
+        if (dl(c) == 0L) claim(c)
     }
 
     fun claim(c: Context) {
@@ -88,15 +90,15 @@ class Gate(
 
 object Gates {
     /** Recupero: un minuto di attesa, poi 10 minuti, al massimo una volta all'ora. */
-    val pause = Gate("pau", 60_000L, 10 * 60_000L, 24, 60 * 60_000L)
-    val unlock = Gate("unl", 30 * 60_000L, 5 * 60_000L, 1)
+    val pause = Gate("pau", 60_000L, 10 * 60_000L, 24, 60 * 60_000L).also { it.dyn = { c -> if (Schedule.active(c)) 5 * 60_000L else 60_000L } }
+    val unlock = Gate("unl", 60 * 60_000L, 5 * 60_000L, 1)
     /** Sblocco di un'app che hai bloccato: subito, durata a scelta (1, 2 o 3 ore), una sola volta al giorno. */
     val pass = Gate("pas", 0L, 60 * 60_000L, 1)
 
     fun armed(c: Context) = Store.b(c, "armed")
 
     /** Feed e Reels si vedono solo durante un recupero. */
-    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE || tokenActive(c)
+    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE
 
     /** Gettone Tempo: minuti di visione guadagnati con i punti. */
     fun tokenActive(c: Context): Boolean = System.currentTimeMillis() < Store.l(c, "tk_until")

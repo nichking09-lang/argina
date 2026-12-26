@@ -130,7 +130,9 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     private val riverB = Path()
     private var vig: Paint? = null
     private val pebbles = ArrayList<FloatArray>()
-    private class Leaf(var x: Float, var y: Float, var vx: Float, var vy: Float, var rot: Float, var vr: Float, var life: Float, val kind: Int, val sz: Float, val col: Int)
+    private class Leaf(var x: Float, var y: Float, var vx: Float, var vy: Float, var rot: Float, var vr: Float, var life: Float, val kind: Int, val sz: Float, val col: Int) {
+        var spr: Bitmap? = null
+    }
     private val leaves = ArrayList<Leaf>()
     private val rnd = java.util.Random()
     private var lastDraw = 0L
@@ -409,10 +411,43 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         disc(cv, x - r * 0.18f, y - r * 0.26f, r * 0.16f, Color.argb(120, 255, 255, 230))
     }
 
+    private val spr = HashMap<Int, Bitmap?>()
+    private val sp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /** Illustrazione realistica per la decorazione (se presente nel pacchetto), con scala relativa. */
+    private fun spriteFor(o: Deco): Bitmap? {
+        val key = o.t * 100000 + o.v
+        if (spr.containsKey(key)) return spr[key]
+        val b = biomeAt(o.y)
+        val cat = when (o.t) {
+            0, 1, 5 -> "cespugli_"
+            2 -> "acqua_"
+            3, 4 -> if (b == 1 || b == 0) "alberi_" else "pini_"
+            6, 7 -> "rocce_"
+            8, 9 -> "deserto_"
+            10, 11, 12 -> "neve_"
+            13, 14 -> "vulcano_"
+            16 -> "cielo_"
+            else -> null
+        }
+        val bm = if (cat == null) null else ArtPack.pick(ctx, cat, o.v)
+        spr[key] = bm
+        return bm
+    }
+
     private fun drawDeco(cv: Canvas, o: Deco, now: Long) {
         val x = o.x
         val y = o.y
         val s = o.s
+        val sb = spriteFor(o)
+        if (sb != null) {
+            val k = when (o.t) { 2 -> 3.6f; 16 -> 3.4f; 6, 7 -> 2.2f; 8, 9 -> 2.6f; 13, 14 -> 2.6f; 0, 1, 5 -> 2.0f; else -> 2.5f }
+            val wd = s * k
+            val ht = wd * sb.height / sb.width
+            rf.set(x - wd / 2f, y - ht / 2f, x + wd / 2f, y + ht / 2f)
+            cv.drawBitmap(sb, null, rf, sp)
+            return
+        }
         when (o.t) {
             0 -> { // cespuglio
                 shadow(cv, x + s * 0.25f, y + s * 0.4f, s, s * 0.5f, 50)
@@ -615,9 +650,12 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
                 6 -> { kind = 3; col = Color.argb(230, 255, 255, 255); sz = 5f }
                 else -> { kind = 5; col = Color.parseColor("#FFE9A0"); sz = 4f }
             }
-            leaves.add(Leaf(x + (rnd.nextFloat() - 0.5f) * 40f * d, y + (rnd.nextFloat() - 0.5f) * 40f * d,
+            val lf = Leaf(x + (rnd.nextFloat() - 0.5f) * 40f * d, y + (rnd.nextFloat() - 0.5f) * 40f * d,
                 vx + (rnd.nextFloat() - 0.5f) * 140f * d, vy + (rnd.nextFloat() - 0.5f) * 120f * d,
-                rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 420f, 2.2f + rnd.nextFloat() * 1.8f, kind, sz * d * (0.8f + rnd.nextFloat() * 0.8f), col))
+                rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 420f, 2.2f + rnd.nextFloat() * 1.8f, kind, sz * d * (0.8f + rnd.nextFloat() * 0.8f), col)
+            val pre = when (b) { 0 -> "petal_"; 1 -> "leaf_"; 4, 6 -> "snow_"; 5 -> "ember_"; 7 -> "seed_"; else -> null }
+            if (pre != null) lf.spr = ArtPack.pick(ctx, pre, rnd.nextInt(1000))
+            leaves.add(lf)
         }
     }
 
@@ -658,6 +696,19 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
             o.rot += o.vr * dt
             if (o.y < vt - 60f * d || o.y > vb + 60f * d) continue
             val a = Math.min(1f, o.life * 1.2f)
+            val ls = o.spr
+            if (ls != null) {
+                sp.alpha = (255 * a).toInt()
+                val lw = o.sz * 3.6f
+                val lh = lw * ls.height / ls.width
+                cv.save()
+                cv.rotate(o.rot, o.x, o.y)
+                rf.set(o.x - lw / 2f, o.y - lh / 2f, o.x + lw / 2f, o.y + lh / 2f)
+                cv.drawBitmap(ls, null, rf, sp)
+                cv.restore()
+                sp.alpha = 255
+                continue
+            }
             p.style = Paint.Style.FILL
             p.color = Color.argb((255 * a).toInt(), Color.red(o.col), Color.green(o.col), Color.blue(o.col))
             when (o.kind) {

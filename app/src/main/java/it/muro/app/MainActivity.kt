@@ -539,6 +539,13 @@ open class MainActivity : Activity() {
 
     private fun launch(a: LauncherData.App) {
         if (manage) {
+            val q = intent.getIntExtra("quick_min", 0)
+            if (q > 0) {
+                LauncherData.lockForMs(this, a.pkg, q * 60_000L)
+                toast(L.f("%s bloccata per %s", a.label, DialView.label(q)))
+                finish()
+                return
+            }
             showSheet(a)
             return
         }

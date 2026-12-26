@@ -4,4 +4,13 @@
     <string name="access_desc">Argina schließt Shorts, Reels, den TikTok-Feed und Inhalte für Erwachsene, sperrt die von dir gewählten Apps und schützt seine Einstellungen. Es liest nur Tab-Namen und Browser-Adressen auf diesem Telefon und speichert oder sendet sie nie.</string>
     <string name="widget_streak_desc">Deine Serie ohne Scrollen, mit Argi</string>
     <string name="widget_stats_desc">Heutige Ergebnisse und deine Serie</string>
+    <string name="sc_lock_1h">1 Std.</string>
+    <string name="sc_lock_1h_long">App sperren · 1 Std.</string>
+    <string name="tile_lock_1h">App sperren 1 Std.</string>
+    <string name="sc_lock_2h">2 Std.</string>
+    <string name="sc_lock_2h_long">App sperren · 2 Std.</string>
+    <string name="tile_lock_2h">App sperren 2 Std.</string>
+    <string name="sc_lock_3h">3 Std.</string>
+    <string name="sc_lock_3h_long">App sperren · 3 Std.</string>
+    <string name="tile_lock_3h">App sperren 3 Std.</string>
 </resources>

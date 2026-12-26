@@ -4,4 +4,13 @@
     <string name="access_desc">Argina ferme Shorts, Reels, le fil TikTok et les contenus pour adultes, bloque les applis que vous choisissez et protège ses réglages. Il lit uniquement les noms d\'onglets et les adresses du navigateur sur ce téléphone et ne les enregistre ni ne les envoie jamais.</string>
     <string name="widget_streak_desc">Ta série sans scroller, avec Argi</string>
     <string name="widget_stats_desc">Résultats du jour et ta série</string>
+    <string name="sc_lock_1h">1 h</string>
+    <string name="sc_lock_1h_long">Bloquer une app · 1 h</string>
+    <string name="tile_lock_1h">Bloquer l\'app 1 h</string>
+    <string name="sc_lock_2h">2 h</string>
+    <string name="sc_lock_2h_long">Bloquer une app · 2 h</string>
+    <string name="tile_lock_2h">Bloquer l\'app 2 h</string>
+    <string name="sc_lock_3h">3 h</string>
+    <string name="sc_lock_3h_long">Bloquer une app · 3 h</string>
+    <string name="tile_lock_3h">Bloquer l\'app 3 h</string>
 </resources>

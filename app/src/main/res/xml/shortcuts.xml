@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="lock1" android:enabled="true" android:icon="@drawable/ic_stat" android:shortcutShortLabel="@string/sc_lock_1h" android:shortcutLongLabel="@string/sc_lock_1h_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="it.argina.app" android:targetClass="it.muro.app.ManageActivity">
+            <extra android:name="quick_min" android:value="60" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="lock2" android:enabled="true" android:icon="@drawable/ic_stat" android:shortcutShortLabel="@string/sc_lock_2h" android:shortcutLongLabel="@string/sc_lock_2h_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="it.argina.app" android:targetClass="it.muro.app.ManageActivity">
+            <extra android:name="quick_min" android:value="120" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="lock3" android:enabled="true" android:icon="@drawable/ic_stat" android:shortcutShortLabel="@string/sc_lock_3h" android:shortcutLongLabel="@string/sc_lock_3h_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="it.argina.app" android:targetClass="it.muro.app.ManageActivity">
+            <extra android:name="quick_min" android:value="180" />
+        </intent>
+    </shortcut>
+</shortcuts>

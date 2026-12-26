@@ -58,6 +58,27 @@ class GuardService : AccessibilityService() {
     private var lastPkg = ""
     private var appSince = 0L
     private var curPkg = ""
+    private var homePkgs: Set<String>? = null
+
+    private fun isHomePkg(pkg: String): Boolean {
+        var h = homePkgs
+        if (h == null) {
+            val set = HashSet<String>()
+            try {
+                val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+                for (r in packageManager.queryIntentActivities(i, 0)) set.add(r.activityInfo.packageName)
+            } catch (e: Exception) {
+            }
+            homePkgs = set
+            h = set
+        }
+        return h.contains(pkg)
+    }
+
+    companion object {
+        @Volatile var lastApp: String = ""
+        @Volatile var inst: GuardService? = null
+    }
 
     private val ytPkgs = setOf(
         "com.google.android.youtube", "com.google.android.apps.youtube.creator",
@@ -169,6 +190,10 @@ class GuardService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
         curPkg = pkg
+        if (pkg != packageName && pkg != "com.android.systemui" && !isHomePkg(pkg)) {
+            lastApp = pkg
+            inst = this
+        }
         if (pkg == packageName) {
             lastPkg = ""
             return
