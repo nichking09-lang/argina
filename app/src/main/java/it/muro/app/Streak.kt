@@ -46,7 +46,7 @@ object Streak {
         var d = last + 1
         while (d < t) {
             n = if (dirty == d) 0L else n + 1
-            Stats.addDay(c, dirty != d)
+            Stats.addDay(c, dirty != d, d)
             if (dirty != d) {
                 Game.earn(c, 10 + Math.min(n.toInt(), 10))
                 addHist(c, d)

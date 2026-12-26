@@ -51,12 +51,7 @@ class StreakActivity : Activity() {
         top.addView(tt, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val sh = FrameLayout(this)
         sh.addView(IconView(this, Ic.SHARE, Kit.blue), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-        sh.setOnClickListener {
-            val i = Intent(Intent.ACTION_SEND)
-            i.type = "text/plain"
-            i.putExtra(Intent.EXTRA_TEXT, L.f("%s con Argina. Niente Shorts, niente Reels.", Streak.label(Streak.current(this))))
-            startActivity(Intent.createChooser(i, L.t("Condividi la serie")))
-        }
+        sh.setOnClickListener { ShareCard.choose(this) }
         top.addView(sh, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
         root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -92,20 +87,16 @@ class StreakActivity : Activity() {
         val face = if (fire) Color.parseColor("#7A2E08") else Color.parseColor("#12365C")
         val lip = if (fire) Color.parseColor("#4F1C04") else Color.parseColor("#0B2440")
 
-        val hero = LinearLayout(this)
-        hero.orientation = LinearLayout.HORIZONTAL
-        hero.gravity = Gravity.CENTER_VERTICAL
-        hero.background = android.graphics.drawable.LayerDrawable(arrayOf(Kit.chunk(this, face, lip, 24, 6, 0, 0, false), FlameBg(fire, n, dp(24).toFloat())))
-        hero.setPadding(dp(22), dp(22), dp(10), dp(12))
-        val tl = LinearLayout(this)
-        tl.orientation = LinearLayout.VERTICAL
-        tl.addView(Kit.label(this, n.toString(), 64f, Color.WHITE, true))
-        tl.addView(Kit.label(this, if (n == 1) L.t("giorno senza scroll") else L.t("giorni senza scroll"), 15f, Color.parseColor("#EEFFFFFF"), true).also { it.setPadding(0, dp(4), 0, 0) })
-        hero.addView(tl, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val fi = ArgiView(this)
-        fi.expr = Argi.exprNow(this)
-        hero.addView(fi, LinearLayout.LayoutParams(dp(130), dp(140)))
-        hero.layoutParams = lp(0)
+        val hero = GloryView(this, n)
+        val hlp = lp(0)
+        val clipH = android.graphics.Path()
+        hero.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                o.setRoundRect(0, 0, v.width, v.height, dp(24).toFloat())
+            }
+        }
+        hero.clipToOutline = true
+        hero.layoutParams = hlp
         col.addView(hero)
 
         // scudo

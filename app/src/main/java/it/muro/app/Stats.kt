@@ -13,9 +13,38 @@ object Stats {
     }
 
     /** Giorno passato: se e' stato pulito si somma tutto il tempo di prima, altrimenti la meta'. */
-    fun addDay(c: Context, clean: Boolean) {
+    fun addDay(c: Context, clean: Boolean, day: Long = -1L) {
         val b = baseline(c)
-        Store.setL(c, "sv_total", Store.l(c, "sv_total") + (if (clean) b else b / 2))
+        val v = if (clean) b else b / 2
+        Store.setL(c, "sv_total", Store.l(c, "sv_total") + v)
+        if (day > 0L) {
+            val h = Store.s(c, "sv_hist")
+            val all = if (h.isEmpty()) day.toString() + ":" + v else h + ";" + day + ":" + v
+            val parts = all.split(";")
+            Store.setS(c, "sv_hist", if (parts.size > 400) parts.takeLast(400).joinToString(";") else all)
+        }
+    }
+
+    /** Giorni passati: (giorno, minuti risparmiati). */
+    fun hist(c: Context): List<Pair<Long, Int>> {
+        val out = ArrayList<Pair<Long, Int>>()
+        for (x in Store.s(c, "sv_hist").split(";")) {
+            val t = x.split(":")
+            if (t.size == 2) out.add(Pair(t[0].toLongOrNull() ?: continue, t[1].toIntOrNull() ?: continue))
+        }
+        return out
+    }
+
+    /** Minuti risparmiati in un dato giorno (oggi: stima in corso). */
+    fun savedOn(c: Context, day: Long): Int {
+        if (day == LocalDate.now().toEpochDay()) return minutesToday(c)
+        return hist(c).lastOrNull { it.first == day }?.second ?: 0
+    }
+
+    fun daysSinceInstall(c: Context): Int = try {
+        ((System.currentTimeMillis() - c.packageManager.getPackageInfo(c.packageName, 0).firstInstallTime) / 86_400_000L).toInt() + 1
+    } catch (e: Exception) {
+        1
     }
 
     /** Chiusure ravvicinate (entro 10 minuti) contano come una sola sessione: niente numeri da terrore. */

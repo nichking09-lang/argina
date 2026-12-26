@@ -90,16 +90,8 @@ object AppIcon {
     fun enabled(c: Context) = !Store.b(c, "icon_dyn_off")
 
     private fun want(c: Context): Int {
-        val grp = try {
-            when (Argi.exprNow(c)) {
-                Expr.IRRITATED, Expr.ANGRY, Expr.FURIOUS, Expr.SUSPICIOUS, Expr.SAD, Expr.WORRIED, Expr.SLEEPY, Expr.SLEEP -> 1
-                else -> 0
-            }
-        } catch (e: Exception) {
-            0
-        }
         val n = Streak.current(c)
-        return if (grp == 1) 3 else if (n >= 30) 2 else if (n >= 5) 1 else 0
+        return if (n >= 30) 2 else if (n >= 5) 1 else 0
     }
 
     fun refresh(c: Context, force: Boolean = false) {

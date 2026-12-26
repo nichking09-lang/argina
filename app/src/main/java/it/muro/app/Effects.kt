@@ -151,7 +151,7 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
 
     private val d = ctx.resources.displayMetrics.density
     private val t0 = SystemClock.uptimeMillis()
-    private val chest = ArtCache.get(ctx, R.drawable.ai_chest)
+    private val chest = ArtCache.get(ctx, R.drawable.ic_launcher)
     private val prize = ArtCache.get(ctx, prizeRes)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bits = ArrayList<Bit>()
@@ -231,79 +231,57 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
         val sc = if (t < 0.6f) 0.15f + 0.85f * back(t / 0.6f) else 1f + pulse
         val shake = if (t in 0.9f..1.9f) Math.sin(t * 46.0).toFloat() * (1.5f + (t - 0.9f) * 6f) else 0f
         val bmp = chest
+        val zoom = 1f + 0.55f * ease((t - 2.1f) / 1.5f)
         if (bmp != null) {
             val bw = bmp.width
             val bh = bmp.height
-            val split = (bh * 0.43f).toInt()
-            val lidH = s * 0.43f
             cv.save()
-            cv.translate(cx, cy + s * 0.5f * (1f - sc))
+            cv.translate(cx, cy)
             cv.rotate(shake)
-            cv.scale(sc, sc)
-            // base
-            src.set(0, split, bw, bh)
-            rf.set(-s / 2f, -s / 2f + lidH, s / 2f, s / 2f)
+            cv.scale(sc * zoom, sc * zoom)
+            val rad = s * 0.2f
+            // interno luminoso dietro la porta
+            rf.set(-s / 2f, -s / 2f, s / 2f, s / 2f)
+            p.shader = RadialGradient(0f, 0f, s * 0.62f, intArrayOf(Color.rgb(255, 250, 210), Color.rgb(255, 205, 70), Color.rgb(170, 80, 10)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            cv.drawRoundRect(rf, rad, rad, p)
+            p.shader = null
+            // fessura di luce che si allarga al centro
+            if (t > 1.0f) {
+                val g = ease((t - 1.0f) / 0.9f)
+                p.color = Color.argb((255 * g).toInt(), 255, 244, 190)
+                val half = s * (0.004f + 0.03f * g)
+                cv.drawRect(-half, -s * 0.46f, half, s * 0.46f, p)
+            }
+            // le due ante del muro si aprono verso l'esterno
+            val sw = Math.max(0.03f, 1f - 0.97f * opened)
+            val dark = (150 * opened).toInt()
+            p.colorFilter = android.graphics.PorterDuffColorFilter(Color.argb(dark, 40, 20, 5), android.graphics.PorterDuff.Mode.SRC_ATOP)
+            cv.save()
+            cv.translate(-s / 2f, 0f)
+            cv.scale(sw, 1f)
+            src.set(0, 0, bw / 2, bh)
+            rf.set(0f, -s / 2f, s / 2f, s / 2f)
             cv.drawBitmap(bmp, src, rf, p)
-            val topY = -s / 2f + lidH
-            // bocca del baule (interno scuro con luce)
-            if (opened > 0.02f) {
-                val ow = s * 0.70f
-                val oh = s * 0.17f * Math.min(1f, opened * 1.6f)
-                rf.set(-ow / 2f, topY - oh / 2f, ow / 2f, topY + oh / 2f)
-                p.shader = RadialGradient(0f, topY, ow / 2f, intArrayOf(Color.argb(255, 255, 226, 120), Color.argb(255, 120, 58, 14), Color.argb(255, 40, 16, 4)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-                cv.drawOval(rf, p)
-                p.shader = null
-            }
-            // coperchio: si alza e si ribalta all'indietro sulla cerniera
-            val ang = 128f * opened
-            val rad = Math.toRadians(ang.toDouble())
-            val depth = s * 0.15f
-            if (ang <= 90f) {
-                val c = Math.cos(rad).toFloat()
-                val sn = Math.sin(rad).toFloat()
-                val hh = lidH * (0.30f + 0.70f * c)
-                val bottom = topY - depth * sn
-                val wk = 1f - 0.10f * sn
-                src.set(0, 0, bw, split)
-                rf.set(-s / 2f * wk, bottom - hh, s / 2f * wk, bottom)
-                if (ang > 40f) p.colorFilter = android.graphics.PorterDuffColorFilter(Color.argb((110 * (ang - 40f) / 50f).toInt(), 60, 25, 5), android.graphics.PorterDuff.Mode.SRC_ATOP)
-                cv.drawBitmap(bmp, src, rf, p)
-                p.colorFilter = null
-            } else {
-                // interno del coperchio, in piedi dietro il baule
-                val k = Math.min(1f, (ang - 90f) / 38f)
-                val hh = lidH * (0.62f + 0.12f * k)
-                val hinge = topY - depth
-                val wb = s * 0.62f
-                val wt = s * (0.62f - 0.10f * k)
-                tri.reset()
-                tri.moveTo(-wb / 2f, hinge)
-                tri.lineTo(wb / 2f, hinge)
-                tri.lineTo(wt / 2f, hinge - hh)
-                tri.lineTo(-wt / 2f, hinge - hh)
-                tri.close()
-                p.shader = android.graphics.LinearGradient(0f, hinge - hh, 0f, hinge, Color.rgb(95, 46, 12), Color.rgb(48, 22, 6), Shader.TileMode.CLAMP)
-                cv.drawPath(tri, p)
-                p.shader = null
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = s * 0.03f
-                p.color = Color.rgb(224, 170, 40)
-                cv.drawPath(tri, p)
-                p.style = Paint.Style.FILL
-                // bagliore dall'interno sul legno
-                p.shader = RadialGradient(0f, hinge, s * 0.5f, Color.argb(120, 255, 220, 110), Color.argb(0, 255, 200, 60), Shader.TileMode.CLAMP)
-                cv.drawPath(tri, p)
-                p.shader = null
-            }
-            // premio che sale
+            cv.restore()
+            cv.save()
+            cv.translate(s / 2f, 0f)
+            cv.scale(sw, 1f)
+            src.set(bw / 2, 0, bw, bh)
+            rf.set(-s / 2f, -s / 2f, 0f, s / 2f)
+            cv.drawBitmap(bmp, src, rf, p)
+            cv.restore()
+            p.colorFilter = null
+            // il premio esce dalla luce e ti viene incontro
             val pz = prize
-            if (pz != null && t > 2.4f) {
-                val u = ease((t - 2.4f) / 1.0f)
-                val py = -s * 0.15f - u * s * 0.62f + Math.sin(t * 3.0).toFloat() * s * 0.02f * u
-                val ps = s * (0.30f + 0.34f * back((t - 2.4f) / 0.9f))
+            if (pz != null && t > 2.3f) {
+                val u = ease((t - 2.3f) / 1.1f)
+                val ps = s * (0.10f + 0.62f * back((t - 2.3f) / 1.0f))
+                val py = -u * s * 0.06f + Math.sin(t * 3.0).toFloat() * s * 0.015f * u
+                p.shader = RadialGradient(0f, py, ps * 0.9f, Color.argb((200 * u).toInt(), 255, 245, 190), Color.argb(0, 255, 220, 100), Shader.TileMode.CLAMP)
+                cv.drawCircle(0f, py, ps * 0.9f, p)
+                p.shader = null
                 cv.save()
-                cv.clipRect(-s, -s * 3f, s, topY + s * 0.04f)
-                cv.rotate(Math.sin(t * 2.0).toFloat() * 6f * u, 0f, py)
+                cv.rotate(Math.sin(t * 2.0).toFloat() * 5f * u, 0f, py)
                 rf.set(-ps / 2f, py - ps / 2f, ps / 2f, py + ps / 2f)
                 cv.drawBitmap(pz, null, rf, p)
                 cv.restore()

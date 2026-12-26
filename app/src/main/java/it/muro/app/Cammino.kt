@@ -665,7 +665,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         if (lastTop != Int.MIN_VALUE) {
             val dy = vis.top - lastTop
             if (Math.abs(dy) > 2 * d) {
-                val n = Math.min(5, 1 + (Math.abs(dy) / (7f * d)).toInt())
+                val n = Math.min(3, 1 + (Math.abs(dy) / (14f * d)).toInt())
                 val x = width * (0.1f + rnd.nextFloat() * 0.8f)
                 val y = vis.top + (vis.bottom - vis.top) * (0.25f + rnd.nextFloat() * 0.5f)
                 spawn(x, y, (rnd.nextFloat() - 0.5f) * 260f * d, -Math.signum(dy.toFloat()) * 160f * d, n)
@@ -674,7 +674,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         lastTop = vis.top
         // ambiente: qualcosa cade sempre piano
         ambient += dt
-        if (ambient > 0.35f) {
+        if (ambient > 2.4f) {
             ambient = 0f
             val y = vis.top + (vis.bottom - vis.top) * rnd.nextFloat()
             val b = biomeAt(y)

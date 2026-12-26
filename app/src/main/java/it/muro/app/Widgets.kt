@@ -188,35 +188,37 @@ object Widgets {
         cv.drawBitmap(bmp, android.graphics.Rect(l.toInt(), t.toInt(), (l + sw).toInt(), (t + sh).toInt()), dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
-    private val goodPoses = arrayOf("happy", "celebrate", "dance", "wave", "thumb", "flag", "sunglasses", "crown", "wall", "hourglass", "shield", "treasure", "sideways", "peek")
-    private val sadPoses = arrayOf("sad", "alone", "droop", "lying", "rain", "worried", "sleep", "cold", "broken", "hungry", "cloud", "yawn", "hot", "corner")
-    private val badPoses = arrayOf("angry", "suspicious", "crossed", "stare", "shocked", "stare")
+    private val goodPoses = arrayOf("happy", "celebrate", "dance", "wave", "thumb", "flag", "sunglasses", "crown", "shield", "treasure", "hourglass", "happy", "celebrate", "thumb")
+    private val sadPoses = arrayOf("sad", "worried", "droop", "alone", "yawn", "sad")
+    private val startPoses = arrayOf("wave", "wall", "climb", "thumb", "happy")
 
     fun art(ctx: Context, w: Int, h: Int, wide: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val n = Streak.current(ctx)
-        val base = Argi.exprNow(ctx)
-        val grp = group(base)
         val seed = Math.abs((System.currentTimeMillis() / (3L * 3600_000L)).toInt() * 31 + (if (wide) 7 else 0) + n)
         val theme = Game.themeSel(ctx)
 
-        // posa del giorno secondo l'umore
+        // sempre positivo: Argi e' felice di quello che hai risparmiato
         val list = ArrayList<String>()
-        for (x in when (grp) { 2 -> badPoses; 1 -> sadPoses; else -> goodPoses }) list.add(x)
-        if (grp == 0 && n >= 5) { list.add("flame"); list.add("flame") }
-        if (grp == 0 && n >= 14) { list.add("gold"); list.add("crown") }
-        if (grp == 0 && n >= 7) list.add("climb")
+        // triste solo se oggi hai scrollato troppo (hai usato un Recupero o un'emergenza)
+        val slipped = Store.l(ctx, "st_dirty", -1L) == java.time.LocalDate.now().toEpochDay()
+        if (slipped) {
+            for (x in sadPoses) list.add(x)
+        } else {
+            for (x in if (n == 0) startPoses else goodPoses) list.add(x)
+            if (n >= 5) { list.add("flame"); list.add("flame") }
+            if (n >= 14) { list.add("gold"); list.add("crown") }
+            if (n >= 7) list.add("climb")
+        }
         val pose = list[seed % list.size]
-        val mode = (seed / 3) % 4 // 0 viso intero, 1 solo occhi, 2 posa intera, 3 posa intera
+        val mode = if ((seed / 3) % 3 == 0) 2 else 0 // 0 primo piano del viso, 2 posa intera
 
-        // sfondo
         val bgName = when {
+            slipped -> arrayOf("bg_icy", "bg_lavender", "bg_cobalt")[seed % 3]
             theme == 1 -> "bg_sunrise"
-            theme == 2 -> "bg_night"
+            theme == 2 -> "bg_icy"
             theme == 3 -> "bg_forest"
-            grp == 2 -> if (seed % 2 == 0) "bg_magma" else "bg_storm"
-            grp == 1 -> arrayOf("bg_storm", "bg_night", "bg_icy")[seed % 3]
             n >= 14 -> "bg_golden"
             else -> arrayOf("bg_cobalt", "bg_sunrise", "bg_teal", "bg_mint", "bg_rose", "bg_lavender")[seed % 6]
         }
@@ -228,7 +230,7 @@ object Widgets {
         cv.clipPath(clip)
         val bgB = ArtPack.get(ctx, if (wide) bgName + "_wide_01" else bgName + "_01") ?: ArtPack.get(ctx, bgName + "_01")
         if (bgB != null) cover(cv, bgB, box, 0.5f, 0.5f, 1f) else {
-            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#0E3A66"), Color.parseColor("#1FA3C9"), Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#1FA3C9"), Color.parseColor("#2D6CDF"), Shader.TileMode.CLAMP)
             cv.drawRect(box, p)
             p.shader = null
         }
@@ -237,14 +239,6 @@ object Widgets {
         val full = ArtPack.get(ctx, "pose_" + pose + "_01")
         if (mode == 0 && face != null) {
             cover(cv, face, box, 0.5f, 0.45f, 1f)
-        } else if (mode == 1) {
-            val eyes = ArtPack.get(ctx, String.format("eyes_%02d", 1 + (seed % 6)))
-            if (eyes != null) {
-                val ew = w * 1.02f
-                val eh = ew * eyes.height / eyes.width
-                val ey = h * (if (wide) 0.30f else 0.34f)
-                cv.drawBitmap(eyes, null, RectF(-w * 0.01f, ey - eh / 2f, -w * 0.01f + ew, ey + eh / 2f), p)
-            }
         } else if (full != null) {
             val ph = if (wide) h * 1.08f else h * 0.80f
             val pw = ph * full.width / full.height
@@ -254,9 +248,9 @@ object Widgets {
         }
 
         // velo per far leggere il testo + profondita'
-        p.shader = LinearGradient(0f, h * 0.45f, 0f, h.toFloat(), Color.argb(0, 4, 12, 30), Color.argb(215, 4, 12, 30), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, h * 0.45f, 0f, h.toFloat(), Color.argb(0, 4, 12, 30), Color.argb(170, 4, 12, 30), Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
-        p.shader = android.graphics.RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f, Color.argb(0, 0, 0, 0), Color.argb(80, 0, 0, 0), Shader.TileMode.CLAMP)
+        p.shader = android.graphics.RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f, Color.argb(0, 0, 0, 0), Color.argb(40, 0, 0, 0), Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
 

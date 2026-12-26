@@ -60,6 +60,17 @@ class GuardService : AccessibilityService() {
     private var curPkg = ""
     private var homePkgs: Set<String>? = null
 
+    /** Sullo schermo c'e' il tuo nome (profilo/canale): i tuoi video restano liberi. */
+    private fun ownShown(root: AccessibilityNodeInfo, key: String): Boolean {
+        val hnd = Store.s(this, key, "").trim().removePrefix("@")
+        if (hnd.length < 2) return false
+        return try {
+            root.findAccessibilityNodeInfosByText(hnd).any { it.isVisibleToUser }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun isHomePkg(pkg: String): Boolean {
         var h = homePkgs
         if (h == null) {
@@ -249,7 +260,7 @@ class GuardService : AccessibilityService() {
         }
         if (pkg in ytPkgs) {
             // YouTube e Studio non vengono mai bloccati: si chiude solo quando si apre uno Short
-            if (Entitlements.feedBlocking(this) && inYtShorts(root, pkg)) kick(L.t("Argina: Shorts bloccati"), false)
+            if (Entitlements.feedBlocking(this) && !Gates.emergencyActive(this) && inYtShorts(root, pkg) && !ownShown(root, "own_yt")) kick(L.t("Argina: Shorts bloccati"), false)
             return
         }
         if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
@@ -268,7 +279,7 @@ class GuardService : AccessibilityService() {
             val onProfile = visId(root, pkg, "profile_tab_layout") || visId(root, pkg, "profile_header_container") ||
                 visId(root, pkg, "row_profile_header")
             if (inIgReels(root, pkg)) {
-                if (!own) kick(L.t("Argina: Reels bloccati"), false)
+                if (!own && !ownShown(root, "own_ig")) kick(L.t("Argina: Reels bloccati"), false)
             } else if (!own && !onProfile && inIgPost(root, pkg)) {
                 kick(L.t("Argina: feed bloccato"), true)
             } else if (!own && !onProfile && feedSel) {
@@ -277,7 +288,7 @@ class GuardService : AccessibilityService() {
             return
         }
         if (pkg in ttPkgs) {
-            if (settled && selectedTab(root, ttTabs)) {
+            if (settled && selectedTab(root, ttTabs) && !ownShown(root, "own_tt")) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
             return

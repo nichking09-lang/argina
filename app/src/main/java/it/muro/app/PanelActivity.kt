@@ -741,6 +741,10 @@ class PanelActivity : Activity() {
         val face = if (fire) Color.parseColor("#7A2E08") else Color.parseColor("#12365C")
         val lip = if (fire) Color.parseColor("#4F1C04") else Color.parseColor("#0B2440")
 
+        val sh = SavedHero(this)
+        sh.layoutParams = lp(0)
+        dyn.addView(sh)
+
         val ban = LinearLayout(this)
         ban.orientation = LinearLayout.HORIZONTAL
         ban.gravity = Gravity.CENTER_VERTICAL
@@ -759,8 +763,15 @@ class PanelActivity : Activity() {
         ban.addView(fb, LinearLayout.LayoutParams(dp(48), dp(48)))
         Kit.pulse(fb)
         ban.setOnClickListener { openStreak() }
-        ban.layoutParams = lp(0)
+        ban.layoutParams = lp(12)
         dyn.addView(ban)
+
+        val nb = card(L.t("Il tuo quaderno"), if (Diary.has(this, java.time.LocalDate.now().toEpochDay())) L.t("Oggi hai già scritto. Bravo.") else L.t("Cosa farai oggi invece di scrollare? Scrivilo: vale 15 punti."), null)
+        nb.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
+        val bc = card(L.t("Il tuo cervello"), L.f("Recupero stimato: %d%%. Guarda come sta cambiando.", (Brain.overall(n) * 100).toInt()), null)
+        bc.addView(btn(L.t("Guarda il tuo cervello")) { startActivity(Intent(this, BrainActivity::class.java)) })
+        val wr = card(L.f("Argina Wrapped %d", java.time.LocalDate.now().year), if (Wrapped.ready()) L.t("Il tuo anno è pronto.") else L.f("Il tuo riassunto dell'anno arriva tra %d giorni. Continua a costruirlo.", Wrapped.daysLeft()), null)
+        wr.addView(btn(if (Wrapped.ready()) L.t("Guarda il tuo anno") else L.t("Guarda l'anteprima")) { startActivity(Intent(this, WrappedActivity::class.java)) })
 
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
@@ -825,12 +836,7 @@ class PanelActivity : Activity() {
         } catch (e: Exception) {
         }
         sc.addView(text(L.f("Da quando hai Argina (%d giorni): circa %s", days.toInt(), Stats.hours(Stats.minutesTotal(this))), 15f, Kit.mint, true).also { it.setPadding(0, dp(8), 0, 0) })
-        sc.addView(btn(L.t("Condividi i miei risultati")) {
-            val i = Intent(Intent.ACTION_SEND)
-            i.type = "text/plain"
-            i.putExtra(Intent.EXTRA_TEXT, L.f("Con Argina ho recuperato circa %s e la mia serie è di %d giorni. Niente Shorts, niente Reels.", Stats.hours(Stats.minutesTotal(this)), Streak.current(this)) + "\nhttps://play.google.com/store/apps/details?id=it.argina.app")
-            startActivity(Intent.createChooser(i, L.t("Condividi i miei risultati")))
-        }.also { it.layoutParams = lp(12) })
+        sc.addView(btn(L.t("Condividi i miei risultati")) { ShareCard.choose(this) }.also { it.layoutParams = lp(12) })
         buildPlan()
         val st = text("●  " + L.t("Protezione attiva"), 13.5f, Kit.mint, true)
         st.gravity = Gravity.CENTER
@@ -1276,6 +1282,47 @@ class PanelActivity : Activity() {
         buildPointsInfo()
     }
 
+    private fun askEmergency() {
+        val et = EditText(this)
+        et.hint = L.t("Scrivi chi o cosa e perché è urgente (almeno 40 caratteri)")
+        et.minLines = 3
+        et.setPadding(dp(18), dp(12), dp(18), dp(12))
+        android.app.AlertDialog.Builder(this)
+            .setTitle(L.t("Emergenza"))
+            .setMessage(L.t("Il motivo resta scritto nel tuo quaderno. Se non è vero, lo saprai solo tu."))
+            .setView(et)
+            .setPositiveButton(L.t("Sblocca 5 minuti")) { _, _ ->
+                val r = et.text.toString().trim()
+                if (r.length < 40) {
+                    toast(L.t("Scrivi qualcosa di più preciso."))
+                } else {
+                    Gates.startEmergency(this, r)
+                    lastSig = ""
+                    refresh()
+                }
+            }
+            .setNegativeButton(L.t("Annulla"), null)
+            .show()
+    }
+
+    private fun askHandle(key: String, label: String) {
+        val et = EditText(this)
+        et.setText(Store.s(this, key))
+        et.hint = "@nome"
+        et.setPadding(dp(18), dp(12), dp(18), dp(12))
+        android.app.AlertDialog.Builder(this)
+            .setTitle(label)
+            .setMessage(L.t("Quando sullo schermo compare questo nome, i tuoi video restano liberi."))
+            .setView(et)
+            .setPositiveButton(L.t("Salva")) { _, _ ->
+                Store.setS(this, key, et.text.toString().trim().removePrefix("@"))
+                lastSig = ""
+                refresh()
+            }
+            .setNegativeButton(L.t("Annulla"), null)
+            .show()
+    }
+
     private fun buildBlocksTab() {
         val apps = card(L.t("App bloccate da te"), L.t("Tocca un'app nell'elenco per bloccarla, ritardarla o sbloccarla."), null)
         val locked = LauncherData.lockedList(this)
@@ -1343,6 +1390,15 @@ class PanelActivity : Activity() {
             else -> {}
         }
 
+        val em = card(L.t("Emergenza"), L.t("Cosa davvero urgente? Scrivi il motivo: 5 minuti, una volta al giorno."), null)
+        if (Gates.emergencyActive(this)) {
+            em.addView(text(L.f("Attiva ancora per %s", Stats.hours(Math.max(1, (Gates.emergencyLeftMs(this) / 60_000L).toInt()))), 14f, Kit.mint, true))
+        } else if (Gates.emergencyUsedToday(this)) {
+            em.addView(text(L.t("Già usata oggi."), 14f, dim))
+        } else {
+            em.addView(btn(L.t("Ho un'emergenza")) { askEmergency() })
+        }
+
         val unl = card(L.t("Sblocco e disattivazione"), L.t("Attesa 1 ora · poi 5 min"), Gates.unlock)
         when (Gates.unlock.state(this)) {
             GState.IDLE -> unl.addView(btn(L.t("Richiedi sblocco")) {
@@ -1381,6 +1437,13 @@ class PanelActivity : Activity() {
 
         c.addView(text(L.t("Tempo che ci perdevi"), 15f, fg, true).also { it.layoutParams = lp(16) })
         c.addView(btn(L.f("Prima: %s al giorno · cambia", Stats.hours(Stats.baseline(this)))) { askBaseline() })
+
+        c.addView(text(L.t("I miei profili"), 15f, fg, true).also { it.layoutParams = lp(16) })
+        c.addView(text(L.t("I tuoi video restano liberi: ti blocchiamo solo sui contenuti degli altri."), 13f, dim))
+        for (pr in arrayOf(Pair("own_yt", "YouTube"), Pair("own_ig", "Instagram"), Pair("own_tt", "TikTok"))) {
+            val cur = Store.s(this, pr.first)
+            c.addView(btn(pr.second + ": " + (if (cur.isEmpty()) L.t("non impostato") else "@" + cur)) { askHandle(pr.first, pr.second) })
+        }
 
         c.addView(text(L.t("Icona dell'app"), 15f, fg, true).also { it.layoutParams = lp(16) })
         c.addView(btn((if (AppIcon.enabled(this)) "✓ " else "") + L.t("Cambia con i tuoi risultati")) {
@@ -1498,7 +1561,8 @@ class PanelActivity : Activity() {
 
     private fun confirmDisarm() {
         val n = Streak.current(this)
-        val msg = L.t("Se disattivi perdi tutto questo:") + "\n\n" +
+        val why = Store.s(this, "why")
+        val msg = (if (why.isNotEmpty()) L.t("Il tuo motivo:") + " \"" + why + "\"\n\n" else "") + L.t("Se disattivi perdi tutto questo:") + "\n\n" +
             "• " + L.f("la tua serie di %d giorni", n) + "\n" +
             "• " + L.f("circa %s recuperati finora", Stats.hours(Stats.minutesTotal(this))) + "\n" +
             "• " + L.f("%d punti e il livello %d", Game.pts(this), Game.level(this)) + "\n\n" +
