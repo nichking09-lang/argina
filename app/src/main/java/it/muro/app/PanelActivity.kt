@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -45,6 +46,7 @@ class PanelActivity : Activity() {
     private val red = Kit.red
 
     private val h = Handler(Looper.getMainLooper())
+    private val schedTick = Runnable { lastSig = ""; refresh() }
     private lateinit var dyn: LinearLayout
     private var tvMsg: TextView? = null
     private var lastSig = ""
@@ -264,6 +266,13 @@ class PanelActivity : Activity() {
         ClockGuard.check(this)
         AppIcon.refresh(this)
         Morning.schedule(this)
+        Nudge.schedule(this)
+        if (Build.VERSION.SDK_INT >= 33 && !Store.b(this, "notif_asked") &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+        ) {
+            Store.setB(this, "notif_asked", true)
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 10)
+        }
         refreshMessage()
         lastSig = ""
         h.removeCallbacks(tick)
@@ -741,9 +750,42 @@ class PanelActivity : Activity() {
         val face = if (fire) Color.parseColor("#7A2E08") else Color.parseColor("#12365C")
         val lip = if (fire) Color.parseColor("#4F1C04") else Color.parseColor("#0B2440")
 
+        val bh = BrainHero(this, n)
+        bh.layoutParams = lp(0)
+        bh.setOnClickListener { startActivity(Intent(this, BrainActivity::class.java)) }
+        dyn.addView(bh)
+
         val sh = SavedHero(this)
-        sh.layoutParams = lp(0)
+        sh.layoutParams = lp(12)
         dyn.addView(sh)
+
+        val lostN = Streak.lostRecoverable(this)
+        if (lostN > 0) {
+            val rc = card(L.f("Hai perso %d giorni di serie", lostN), L.t("Puoi rimetterli al loro posto, ma solo per oggi e domani."), null)
+            ArtPack.get(this, "pose_plead_01")?.let { bmp ->
+                val iv = ImageView(this)
+                iv.setImageBitmap(bmp)
+                iv.adjustViewBounds = true
+                rc.addView(iv, LinearLayout.LayoutParams(dp(150), dp(150)).also { it.gravity = Gravity.CENTER_HORIZONTAL })
+            }
+            rc.addView(btn(if (Edition.MONETIZATION) L.t("Recupera la serie guardando un annuncio") else L.t("Recupera la serie"), primary = true) {
+                if (Edition.MONETIZATION) {
+                    Monetization.watchAdForDayPass(this) { ok ->
+                        if (ok) {
+                            Streak.recover(this)
+                            toast(L.t("Serie recuperata."))
+                        }
+                        lastSig = ""
+                        refresh()
+                    }
+                } else {
+                    Streak.recover(this)
+                    toast(L.t("Serie recuperata."))
+                    lastSig = ""
+                    refresh()
+                }
+            })
+        }
 
         val ban = LinearLayout(this)
         ban.orientation = LinearLayout.HORIZONTAL
@@ -761,18 +803,12 @@ class PanelActivity : Activity() {
         fb.background = Kit.chunk(this, Color.parseColor("#33FFFFFF"), Color.parseColor("#22000000"), 14, 3, 0, 0, false)
         fb.addView(IconView(this, Ic.FLAME, Color.WHITE, face), android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
         ban.addView(fb, LinearLayout.LayoutParams(dp(48), dp(48)))
-        Kit.pulse(fb)
         ban.setOnClickListener { openStreak() }
         ban.layoutParams = lp(12)
         dyn.addView(ban)
 
         val nb = card(L.t("Il tuo quaderno"), if (Diary.has(this, java.time.LocalDate.now().toEpochDay())) L.t("Oggi hai già scritto. Bravo.") else L.t("Cosa farai oggi invece di scrollare? Scrivilo: vale 15 punti."), null)
         nb.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
-        val bc = card(L.t("Il tuo cervello"), L.f("Recupero stimato: %d%%. Guarda come sta cambiando.", (Brain.overall(n) * 100).toInt()), null)
-        bc.addView(btn(L.t("Guarda il tuo cervello")) { startActivity(Intent(this, BrainActivity::class.java)) })
-        val wr = card(L.f("Argina Wrapped %d", java.time.LocalDate.now().year), if (Wrapped.ready()) L.t("Il tuo anno è pronto.") else L.f("Il tuo riassunto dell'anno arriva tra %d giorni. Continua a costruirlo.", Wrapped.daysLeft()), null)
-        wr.addView(btn(if (Wrapped.ready()) L.t("Guarda il tuo anno") else L.t("Guarda l'anteprima")) { startActivity(Intent(this, WrappedActivity::class.java)) })
-
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
@@ -1282,40 +1318,79 @@ class PanelActivity : Activity() {
         buildPointsInfo()
     }
 
-    private fun askEmergency() {
-        val et = EditText(this)
-        et.hint = L.t("Scrivi chi o cosa e perché è urgente (almeno 40 caratteri)")
-        et.minLines = 3
-        et.setPadding(dp(18), dp(12), dp(18), dp(12))
-        android.app.AlertDialog.Builder(this)
-            .setTitle(L.t("Emergenza"))
-            .setMessage(L.t("Il motivo resta scritto nel tuo quaderno. Se non è vero, lo saprai solo tu."))
-            .setView(et)
-            .setPositiveButton(L.t("Sblocca 5 minuti")) { _, _ ->
-                val r = et.text.toString().trim()
-                if (r.length < 40) {
-                    toast(L.t("Scrivi qualcosa di più preciso."))
-                } else {
-                    Gates.startEmergency(this, r)
-                    lastSig = ""
-                    refresh()
-                }
+    private fun editSchedule(idx: Int) {
+        val cur = Schedule.list(this)
+        val x = if (idx >= 0) cur[idx] else Sch(true, 360, 720, 127)
+        var st = x.s
+        var en = x.e
+        var on = x.on
+        var mask = x.mask
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val sw = CheckBox(this)
+        sw.text = L.t("Fascia attiva")
+        sw.isChecked = on
+        sw.setOnCheckedChangeListener { _, v -> on = v }
+        box.addView(sw)
+        val b1 = Button(this)
+        val b2 = Button(this)
+        b1.text = L.t("Inizio") + "  " + Schedule.fmt(st)
+        b2.text = L.t("Fine") + "  " + Schedule.fmt(en)
+        b1.setOnClickListener {
+            TimePickerDialog(this, { _, h, m -> st = h * 60 + m; b1.text = L.t("Inizio") + "  " + Schedule.fmt(st) }, st / 60, st % 60, true).show()
+        }
+        b2.setOnClickListener {
+            TimePickerDialog(this, { _, h, m -> en = h * 60 + m; b2.text = L.t("Fine") + "  " + Schedule.fmt(en) }, en / 60, en % 60, true).show()
+        }
+        box.addView(b1)
+        box.addView(b2)
+        val names = arrayOf(L.t("Lun"), L.t("Mar"), L.t("Mer"), L.t("Gio"), L.t("Ven"), L.t("Sab"), L.t("Dom"))
+        val dr = LinearLayout(this)
+        dr.orientation = LinearLayout.HORIZONTAL
+        for (i in 0 until 7) {
+            val cb = CheckBox(this)
+            cb.text = names[i].take(1)
+            cb.isChecked = (mask shr i) and 1 == 1
+            cb.setOnCheckedChangeListener { _, v -> mask = if (v) mask or (1 shl i) else mask and (1 shl i).inv() }
+            dr.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        box.addView(dr)
+        val b = AlertDialog.Builder(this)
+            .setTitle(L.t("Orari protetti"))
+            .setView(box)
+            .setPositiveButton(L.t("Salva")) { _, _ ->
+                val nl = cur.toMutableList()
+                val ns = Sch(on, st, en, if (mask == 0) 127 else mask)
+                if (idx >= 0) nl[idx] = ns else nl.add(ns)
+                val now = Schedule.propose(this, nl)
+                toast(if (now) L.t("Salvato.") else L.t("Modifica tra 5 minuti. Puoi annullarla."))
+                lastSig = ""
+                refresh()
             }
             .setNegativeButton(L.t("Annulla"), null)
-            .show()
+        if (idx >= 0) b.setNeutralButton(L.t("Elimina")) { _, _ ->
+            val nl = cur.toMutableList()
+            nl.removeAt(idx)
+            val now = Schedule.propose(this, nl)
+            toast(if (now) L.t("Salvato.") else L.t("Modifica tra 5 minuti. Puoi annullarla."))
+            lastSig = ""
+            refresh()
+        }
+        b.show()
     }
 
     private fun askHandle(key: String, label: String) {
         val et = EditText(this)
         et.setText(Store.s(this, key))
-        et.hint = "@nome"
+        et.hint = "@nome1, @nome2"
         et.setPadding(dp(18), dp(12), dp(18), dp(12))
         android.app.AlertDialog.Builder(this)
             .setTitle(label)
-            .setMessage(L.t("Quando sullo schermo compare questo nome, i tuoi video restano liberi."))
+            .setMessage(L.t("Scrivi i tuoi nomi utente, anche più di uno, separati da virgola. Se il video in corso è di uno di questi profili resta libero, ovunque; se è di altri si chiude."))
             .setView(et)
             .setPositiveButton(L.t("Salva")) { _, _ ->
-                Store.setS(this, key, et.text.toString().trim().removePrefix("@"))
+                Store.setS(this, key, et.text.toString().trim())
                 lastSig = ""
                 refresh()
             }
@@ -1337,33 +1412,34 @@ class PanelActivity : Activity() {
             startActivity(Intent(this, ManageActivity::class.java))
         })
 
-        val sch = card(L.t("Orari protetti"), if (Schedule.active(this)) L.f("Attivi adesso fino alle %s", Schedule.fmt(Schedule.endMin(this))) else L.t("Feed e Reels restano chiusi in queste ore. Per vederli: 5 minuti di attesa."), null)
-        val sOn = Schedule.on(this)
-        val inSched = Schedule.active(this)
-        sch.addView(text(L.f("Dalle %s alle %s", Schedule.fmt(Schedule.startMin(this)), Schedule.fmt(Schedule.endMin(this))), 15f, fg, true).also { it.setPadding(0, dp(4), 0, dp(4)) })
-        if (inSched) {
-            sch.addView(text(L.t("Durante la fascia non si può modificare."), 13f, dim))
-        } else {
-            sch.addView(btn(if (sOn) L.t("Disattiva orari protetti") else L.t("Attiva orari protetti"), primary = !sOn) {
-                Schedule.set(this, !sOn, Schedule.startMin(this), Schedule.endMin(this))
+        val sch = card(L.t("Orari protetti"), if (Schedule.active(this)) L.f("Attivi adesso fino alle %s", Schedule.fmt(Schedule.activeEnd(this))) else L.t("Feed e Reels restano chiusi in queste ore. Per vederli: 5 minuti di attesa."), null)
+        val sl = Schedule.list(this)
+        for (i in sl.indices) {
+            val x = sl[i]
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.setPadding(dp(2), dp(6), dp(2), dp(6))
+            row.addView(text(Schedule.fmt(x.s) + " – " + Schedule.fmt(x.e) + (if (x.on) "" else "  ·  " + L.t("spenta")), 16f, if (x.on) fg else dim, true))
+            row.addView(text(Schedule.daysText(x.mask), 13f, dim, false))
+            row.setOnClickListener { editSchedule(i) }
+            sch.addView(row)
+        }
+        val pend = Schedule.pendingList(this)
+        if (pend != null) {
+            val left = Math.max(1, ((Schedule.pendingLeftMs(this) + 59_999L) / 60_000L).toInt())
+            sch.addView(text(L.f("Modifica in attesa: tra %d min", left), 14f, Kit.mint, true).also { it.setPadding(0, dp(6), 0, dp(2)) })
+            sch.addView(btn(L.t("Annulla la modifica")) {
+                Schedule.cancelPending(this)
                 lastSig = ""
                 refresh()
             })
-            sch.addView(btn(L.t("Cambia inizio")) {
-                android.app.TimePickerDialog(this, { _, h, m ->
-                    Schedule.set(this, Schedule.on(this), h * 60 + m, Schedule.endMin(this))
-                    lastSig = ""
-                    refresh()
-                }, Schedule.startMin(this) / 60, Schedule.startMin(this) % 60, true).show()
-            })
-            sch.addView(btn(L.t("Cambia fine")) {
-                android.app.TimePickerDialog(this, { _, h, m ->
-                    Schedule.set(this, Schedule.on(this), Schedule.startMin(this), h * 60 + m)
-                    lastSig = ""
-                    refresh()
-                }, Schedule.endMin(this) / 60, Schedule.endMin(this) % 60, true).show()
-            })
+            h.removeCallbacks(schedTick)
+            h.postDelayed(schedTick, 30_000L)
         }
+        if (sl.size < Schedule.MAX) {
+            sch.addView(btn(L.t("Aggiungi una fascia"), primary = sl.none { it.on }) { editSchedule(-1) })
+        }
+        sch.addView(text(L.t("Accorciare, spegnere o togliere giorni richiede 5 minuti di attesa. Aggiungere protezione vale subito."), 12.5f, dim, false).also { it.setPadding(0, dp(6), 0, 0) })
 
         val pau = card(L.t("Recupero"), if (Schedule.active(this)) L.t("Fascia protetta: attesa 5 min · 10 min · 1 ogni ora") else L.t("Attesa 1 min · 10 min · 1 ogni ora"), Gates.pause)
         when (Gates.pause.state(this)) {
@@ -1388,15 +1464,6 @@ class PanelActivity : Activity() {
                 refresh()
             })
             else -> {}
-        }
-
-        val em = card(L.t("Emergenza"), L.t("Cosa davvero urgente? Scrivi il motivo: 5 minuti, una volta al giorno."), null)
-        if (Gates.emergencyActive(this)) {
-            em.addView(text(L.f("Attiva ancora per %s", Stats.hours(Math.max(1, (Gates.emergencyLeftMs(this) / 60_000L).toInt()))), 14f, Kit.mint, true))
-        } else if (Gates.emergencyUsedToday(this)) {
-            em.addView(text(L.t("Già usata oggi."), 14f, dim))
-        } else {
-            em.addView(btn(L.t("Ho un'emergenza")) { askEmergency() })
         }
 
         val unl = card(L.t("Sblocco e disattivazione"), L.t("Attesa 1 ora · poi 5 min"), Gates.unlock)
@@ -1442,7 +1509,7 @@ class PanelActivity : Activity() {
         c.addView(text(L.t("I tuoi video restano liberi: ti blocchiamo solo sui contenuti degli altri."), 13f, dim))
         for (pr in arrayOf(Pair("own_yt", "YouTube"), Pair("own_ig", "Instagram"), Pair("own_tt", "TikTok"))) {
             val cur = Store.s(this, pr.first)
-            c.addView(btn(pr.second + ": " + (if (cur.isEmpty()) L.t("non impostato") else "@" + cur)) { askHandle(pr.first, pr.second) })
+            c.addView(btn(pr.second + ": " + (if (cur.isEmpty()) L.t("non impostato") else cur.split(",", " ", ";").filter { it.isNotBlank() }.joinToString(", ") { "@" + it.trim().removePrefix("@") })) { askHandle(pr.first, pr.second) })
         }
 
         c.addView(text(L.t("Icona dell'app"), 15f, fg, true).also { it.layoutParams = lp(16) })
@@ -1492,6 +1559,19 @@ class PanelActivity : Activity() {
             Store.setS(this, "goal", et.text.toString().trim())
             refreshMessage()
             Toast.makeText(this, L.t("Salvato"), Toast.LENGTH_SHORT).show()
+        })
+
+        val nOn = Nudge.enabled(this)
+        c.addView(btn(L.t("Incoraggiamenti") + ": " + if (nOn) L.t("sì") else L.t("no")) {
+            Store.setB(this, "nudge_off", nOn)
+            Nudge.schedule(this)
+            if (!nOn && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 10)
+            }
+            lastSig = ""
+            refresh()
         })
 
         val on = Morning.enabled(this)

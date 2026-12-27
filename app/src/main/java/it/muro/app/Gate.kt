@@ -98,19 +98,7 @@ object Gates {
     fun armed(c: Context) = Store.b(c, "armed")
 
     /** Feed e Reels si vedono solo durante un recupero. */
-    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE || emergencyActive(c)
-
-    /** Emergenza: 5 minuti di feed liberi, una volta al giorno, solo scrivendo il motivo. */
-    fun emergencyActive(c: Context): Boolean = System.currentTimeMillis() < Store.l(c, "em_until")
-    fun emergencyUsedToday(c: Context): Boolean = Store.l(c, "em_day", -1L) == LocalDate.now().toEpochDay()
-    fun emergencyLeftMs(c: Context): Long = Math.max(0L, Store.l(c, "em_until") - System.currentTimeMillis())
-    fun startEmergency(c: Context, reason: String) {
-        if (emergencyUsedToday(c)) return
-        Store.setL(c, "em_until", System.currentTimeMillis() + 5 * 60_000L)
-        Store.setL(c, "em_day", LocalDate.now().toEpochDay())
-        Diary.append(c, LocalDate.now().toEpochDay(), "\uD83D\uDEA8 " + reason)
-        Streak.markDirty(c)
-    }
+    fun socialOpen(c: Context) = pause.state(c) == GState.ACTIVE
 
     /** Gettone Tempo: minuti di visione guadagnati con i punti. */
     fun tokenActive(c: Context): Boolean = System.currentTimeMillis() < Store.l(c, "tk_until")

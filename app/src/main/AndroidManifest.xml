@@ -68,7 +68,6 @@
         </service>
 
         <activity android:name=".NotebookActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".WrappedActivity" android:exported="false" />
         <activity android:name=".BrainActivity" android:exported="false" />
         <provider android:name=".ShareProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
 
@@ -169,6 +168,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".NudgeReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".MorningReceiver"

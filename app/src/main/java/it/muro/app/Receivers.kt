@@ -20,6 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         Streak.update(c)
         Modes.set(c, Modes.get(c))
         Morning.schedule(c)
+        Nudge.schedule(c)
         if (Gates.armed(c) && VpnService.prepare(c) == null) {
             DnsVpnService.start(c)
         }

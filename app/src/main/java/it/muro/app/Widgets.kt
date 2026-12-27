@@ -188,9 +188,9 @@ object Widgets {
         cv.drawBitmap(bmp, android.graphics.Rect(l.toInt(), t.toInt(), (l + sw).toInt(), (t + sh).toInt()), dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
-    private val goodPoses = arrayOf("happy", "celebrate", "dance", "wave", "thumb", "flag", "sunglasses", "crown", "shield", "treasure", "hourglass", "happy", "celebrate", "thumb")
-    private val sadPoses = arrayOf("sad", "worried", "droop", "alone", "yawn", "sad")
-    private val startPoses = arrayOf("wave", "wall", "climb", "thumb", "happy")
+    private val goodPoses = arrayOf("happy", "celebrate", "dance", "wave", "thumb", "flag", "sunglasses", "crown", "shield", "treasure", "hourglass", "happy", "celebrate", "thumb", "trophy", "medal", "run", "wake", "heart", "gift", "read", "brain", "key")
+    private val sadPoses = arrayOf("sad", "worried", "droop", "alone", "yawn", "plead", "flame_out")
+    private val startPoses = arrayOf("wave", "wall", "climb", "thumb", "happy", "wake", "run")
 
     fun art(ctx: Context, w: Int, h: Int, wide: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

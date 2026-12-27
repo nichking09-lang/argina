@@ -16,7 +16,7 @@ import java.util.Calendar
 
 /** Illustrazioni (alberi, pose di Argi, sfondi...) impacchettate in un solo file con un indice. */
 object ArtPack {
-    private const val VER = 1
+    private const val VER = 3
     private var idx: HashMap<String, IntArray>? = null
     private var file: File? = null
     private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) {
@@ -149,31 +149,149 @@ class QuickLock2 : QuickLockTile(2)
 class QuickLock3 : QuickLockTile(3)
 
 
-/** Fascia oraria protetta: feed e Reels restano chiusi e il recupero richiede 5 minuti di attesa. */
-object Schedule {
-    fun on(c: Context) = Store.b(c, "sc_on")
-    fun startMin(c: Context): Int = Store.l(c, "sc_s", 360L).toInt()
-    fun endMin(c: Context): Int = Store.l(c, "sc_e", 720L).toInt()
+/**
+ * Orari protetti (fino a 4 fasce, ognuna con i suoi giorni). Feed e Reels restano chiusi e il recupero
+ * richiede 5 minuti di attesa. Ogni modifica che riduce la protezione (spegnere, accorciare, togliere giorni)
+ * entra in vigore solo dopo 5 minuti e si puo' annullare; le modifiche che proteggono di piu' valgono subito.
+ */
+class Sch(val on: Boolean, val s: Int, val e: Int, val mask: Int)
 
-    private fun nowMin(): Int {
-        val k = Calendar.getInstance()
-        return k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE)
+object Schedule {
+    const val WAIT_MS = 5 * 60_000L
+    const val MAX = 4
+
+    private fun parse(t: String): MutableList<Sch> {
+        val out = ArrayList<Sch>()
+        for (part in t.split(";")) {
+            val f = part.split(",")
+            if (f.size < 4) continue
+            try {
+                out.add(Sch(f[0] == "1", f[1].toInt(), f[2].toInt(), f[3].toInt()))
+            } catch (x: Exception) {
+            }
+        }
+        return out
     }
 
+    private fun ser(l: List<Sch>): String = l.joinToString(";") { (if (it.on) "1" else "0") + "," + it.s + "," + it.e + "," + it.mask }
+
+    /** Applica la modifica in attesa se i 5 minuti sono passati. */
+    private fun settle(c: Context) {
+        val t = Store.l(c, "sc_pend_t")
+        if (t != 0L && System.currentTimeMillis() >= t) {
+            Store.setS(c, "sc_list", Store.s(c, "sc_pend"))
+            Store.setS(c, "sc_pend", "")
+            Store.setL(c, "sc_pend_t", 0L)
+        }
+    }
+
+    fun list(c: Context): MutableList<Sch> {
+        settle(c)
+        val t = Store.s(c, "sc_list", "")
+        if (t.isEmpty() && !Store.b(c, "sc_init")) {
+            return mutableListOf(Sch(false, 360, 720, 127))
+        }
+        return parse(t)
+    }
+
+    fun pendingList(c: Context): List<Sch>? {
+        settle(c)
+        if (Store.l(c, "sc_pend_t") == 0L) return null
+        return parse(Store.s(c, "sc_pend"))
+    }
+
+    fun pendingLeftMs(c: Context): Long {
+        settle(c)
+        val t = Store.l(c, "sc_pend_t")
+        return if (t == 0L) 0L else Math.max(0L, t - System.currentTimeMillis())
+    }
+
+    fun cancelPending(c: Context) {
+        Store.setS(c, "sc_pend", "")
+        Store.setL(c, "sc_pend_t", 0L)
+    }
+
+    private fun dayIdx(k: Calendar): Int = (k.get(Calendar.DAY_OF_WEEK) + 5) % 7
+
     fun active(c: Context): Boolean {
-        if (!on(c)) return false
-        val s = startMin(c)
-        val e = endMin(c)
-        val n = nowMin()
-        if (s == e) return false
-        return if (s < e) n in s until e else (n >= s || n < e)
+        val k = Calendar.getInstance()
+        val d = dayIdx(k)
+        val n = k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE)
+        for (x in list(c)) {
+            if (!x.on || x.s == x.e) continue
+            if (x.s < x.e) {
+                if (n in x.s until x.e && (x.mask shr d) and 1 == 1) return true
+            } else {
+                if (n >= x.s && (x.mask shr d) and 1 == 1) return true
+                if (n < x.e && (x.mask shr ((d + 6) % 7)) and 1 == 1) return true
+            }
+        }
+        return false
+    }
+
+    /** Fine della fascia attiva adesso, in minuti dal giorno (per mostrarla). */
+    fun activeEnd(c: Context): Int {
+        val k = Calendar.getInstance()
+        val d = dayIdx(k)
+        val n = k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE)
+        for (x in list(c)) {
+            if (!x.on || x.s == x.e) continue
+            if (x.s < x.e) {
+                if (n in x.s until x.e && (x.mask shr d) and 1 == 1) return x.e
+            } else {
+                if (n >= x.s && (x.mask shr d) and 1 == 1) return x.e
+                if (n < x.e && (x.mask shr ((d + 6) % 7)) and 1 == 1) return x.e
+            }
+        }
+        return 0
+    }
+
+    private fun coverage(l: List<Sch>): BooleanArray {
+        val a = BooleanArray(7 * 1440)
+        for (x in l) {
+            if (!x.on || x.s == x.e) continue
+            for (d in 0 until 7) {
+                if ((x.mask shr d) and 1 == 0) continue
+                if (x.s < x.e) {
+                    for (m in x.s until x.e) a[d * 1440 + m] = true
+                } else {
+                    for (m in x.s until 1440) a[d * 1440 + m] = true
+                    for (m in 0 until x.e) a[((d + 1) % 7) * 1440 + m] = true
+                }
+            }
+        }
+        return a
+    }
+
+    /** Vero se la nuova lista protegge almeno tutto quello che proteggeva la vecchia. */
+    private fun covers(newL: List<Sch>, old: List<Sch>): Boolean {
+        val n = coverage(newL)
+        val o = coverage(old)
+        for (i in n.indices) if (o[i] && !n[i]) return false
+        return true
+    }
+
+    /** Ritorna true se la modifica e' stata applicata subito, false se e' in attesa di 5 minuti. */
+    fun propose(c: Context, newL: List<Sch>): Boolean {
+        val old = list(c)
+        Store.setB(c, "sc_init", true)
+        if (covers(newL, old)) {
+            Store.setS(c, "sc_list", ser(newL))
+            cancelPending(c)
+            return true
+        }
+        Store.setS(c, "sc_pend", ser(newL))
+        Store.setL(c, "sc_pend_t", System.currentTimeMillis() + WAIT_MS)
+        return false
     }
 
     fun fmt(m: Int): String = String.format("%02d:%02d", (m / 60) % 24, m % 60)
 
-    fun set(c: Context, enabled: Boolean, s: Int, e: Int) {
-        Store.setB(c, "sc_on", enabled)
-        Store.setL(c, "sc_s", s.toLong())
-        Store.setL(c, "sc_e", e.toLong())
+    fun daysText(mask: Int): String {
+        if (mask == 127) return L.t("Ogni giorno")
+        val names = arrayOf(L.t("Lun"), L.t("Mar"), L.t("Mer"), L.t("Gio"), L.t("Ven"), L.t("Sab"), L.t("Dom"))
+        val sb = ArrayList<String>()
+        for (i in 0 until 7) if ((mask shr i) and 1 == 1) sb.add(names[i])
+        return sb.joinToString(" ")
     }
 }

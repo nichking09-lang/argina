@@ -27,8 +27,10 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -96,7 +98,7 @@ class SavedHero(ctx: Context) : View(ctx) {
     private val fm = artFont(ctx, false)
 
     override fun onMeasure(w: Int, h: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(w), (250 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (200 * d).toInt())
     }
 
     override fun onDraw(cv: Canvas) {
@@ -121,63 +123,22 @@ class SavedHero(ctx: Context) : View(ctx) {
             val bob = Math.sin(t * 1.8).toFloat() * 3 * d
             cv.drawBitmap(art, null, RectF(w - aw - 6 * d, h - ah - 6 * d + bob, w - 6 * d, h - 6 * d + bob), p)
         }
-        val x0 = 20 * d
+        val x0 = 22 * d
         p.typeface = fm
-        p.color = Color.argb(230, 255, 255, 255)
-        p.textSize = 14 * d
-        cv.drawText(L.t("Tempo risparmiato"), x0, 34 * d, p)
+        p.color = Color.argb(235, 255, 255, 255)
+        p.textSize = 15 * d
+        cv.drawText(L.t("Tempo risparmiato totale"), x0, 44 * d, p)
         val total = Stats.minutesTotal(context)
         p.typeface = fb
         p.color = Color.WHITE
-        p.textSize = 46 * d
+        p.textSize = 58 * d
         p.setShadowLayer(10 * d, 0f, 3 * d, Color.argb(90, 0, 40, 80))
         val txt = Stats.hours((total * k).toInt())
-        val maxW = w * 0.62f
+        val maxW = w * 0.56f
         val wd = p.measureText(txt)
         if (wd > maxW) p.textSize = p.textSize * maxW / wd
-        cv.drawText(txt, x0, 88 * d, p)
+        cv.drawText(txt, x0, h * 0.62f, p)
         p.clearShadowLayer()
-        p.typeface = fm
-        p.textSize = 12.5f * d
-        p.color = Color.argb(230, 255, 255, 255)
-        cv.drawText(L.f("da quando hai Argina · %d giorni", Stats.daysSinceInstall(context)), x0, 112 * d, p)
-
-        // formula: prima - oggi
-        val b = Stats.baseline(context)
-        val today = Stats.minutesToday(context)
-        val bx = x0
-        val by = 126 * d
-        val rr = RectF(bx, by, w - 20 * d, by + 34 * d)
-        p.color = Color.argb(60, 255, 255, 255)
-        cv.drawRoundRect(rr, 14 * d, 14 * d, p)
-        p.color = Color.WHITE
-        p.typeface = fb
-        p.textSize = 12.5f * d
-        val f = L.f("Prima %s al giorno  ·  oggi +%s", Stats.hours(b), Stats.hours(today))
-        val fw = p.measureText(f)
-        if (fw > rr.width() - 20 * d) p.textSize = p.textSize * (rr.width() - 20 * d) / fw
-        cv.drawText(f, bx + 12 * d, by + 22 * d, p)
-
-        // ultimi 7 giorni
-        val baseDay = LocalDate.now().toEpochDay()
-        val maxV = Math.max(b, 30).toFloat()
-        val barW = (w - 40 * d) / 7f
-        for (i in 6 downTo 0) {
-            val day = baseDay - i
-            val v = Stats.savedOn(context, day)
-            val x = 20 * d + (6 - i) * barW
-            val bh = Math.max(4 * d, 40 * d * (v / maxV).coerceIn(0f, 1f) * k)
-            p.color = if (i == 0) Color.parseColor("#FFE27A") else Color.argb(170, 255, 255, 255)
-            val br = RectF(x + barW * 0.22f, h - 24 * d - bh, x + barW * 0.78f, h - 24 * d)
-            cv.drawRoundRect(br, 5 * d, 5 * d, p)
-            p.typeface = fm
-            p.textSize = 10 * d
-            p.color = Color.argb(210, 255, 255, 255)
-            val l = LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale(L.lang))
-            p.textAlign = Paint.Align.CENTER
-            cv.drawText(l.uppercase(), x + barW / 2f, h - 8 * d, p)
-            p.textAlign = Paint.Align.LEFT
-        }
         if (k < 1f) postInvalidateOnAnimation()
     }
 }
@@ -213,60 +174,46 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
         val t = (SystemClock.uptimeMillis() - t0) / 1000f
         val cols = if (fire) intArrayOf(Color.parseColor("#1E0603"), Color.parseColor("#6B1A05"), Color.parseColor("#F2701A")) else intArrayOf(Color.parseColor("#050E24"), Color.parseColor("#12365C"), Color.parseColor("#2B8BE0"))
         cv.drawRect(0f, 0f, w, h, p.also { it.shader = LinearGradient(0f, 0f, 0f, h, cols, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP) })
-        val pulse = 1f + 0.06f * Math.sin(t * 2.2).toFloat()
+        val pulse = 1f
         val gx = w / 2f
         val gy = h * 0.46f
         // alone luminoso gigante
         p.shader = RadialGradient(gx, gy, w * 0.95f * pulse, intArrayOf(if (fire) Color.argb(235, 255, 214, 90) else Color.argb(200, 170, 225, 255), if (fire) Color.argb(150, 255, 110, 20) else Color.argb(110, 60, 150, 255), Color.argb(0, 255, 90, 0)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, h, p)
         p.shader = null
-        // raggi che girano piano
-        cv.save()
-        cv.rotate(t * 7f, gx, gy)
-        p.color = Color.argb(if (fire) 34 else 26, 255, 235, 170)
-        val tri = Path()
-        for (k in 0 until 14) {
-            val a1 = Math.toRadians(k * 360.0 / 14)
-            val a2 = Math.toRadians(k * 360.0 / 14 + 9.0)
-            tri.reset()
-            tri.moveTo(gx, gy)
-            tri.lineTo(gx + Math.cos(a1).toFloat() * h * 1.4f, gy + Math.sin(a1).toFloat() * h * 1.4f)
-            tri.lineTo(gx + Math.cos(a2).toFloat() * h * 1.4f, gy + Math.sin(a2).toFloat() * h * 1.4f)
-            tri.close()
-            cv.drawPath(tri, p)
+        // fiamma vera, scelta in base alla serie (ferma, non pulsa)
+        val fname = when {
+            n <= 0 -> "flame_out_01"
+            n < 3 -> "flame_01"
+            n < 7 -> "flame_02"
+            n < 14 -> "flame_03"
+            n < 30 -> "flame_04"
+            n < 60 -> "flame_05"
+            n < 100 -> "flame_06"
+            n < 200 -> "flame_gold_01"
+            else -> "flame_blue_01"
         }
-        cv.restore()
-        // fiamma gigante sfumata dietro
-        val fl = ArtCache.get(context, R.drawable.ai_flame)
+        val fk = when {
+            n <= 0 -> 0.55f
+            n < 3 -> 0.30f
+            n < 7 -> 0.45f
+            n < 14 -> 0.60f
+            n < 30 -> 0.78f
+            n < 60 -> 0.88f
+            else -> 0.97f
+        }
+        val fl = ArtPack.get(context, fname)
         if (fl != null) {
-            val fh = h * 0.95f * pulse
-            val fw = fh * fl.width / fl.height
-            p.alpha = if (fire) 70 else 40
-            cv.drawBitmap(fl, null, RectF(gx - fw / 2f, h * 0.98f - fh, gx + fw / 2f, h * 0.98f), p)
-            p.alpha = 255
-        }
-        // braci che salgono
-        val em = ArtPack.get(context, "ember_01")
-        for (i in ex.indices) {
-            val prog = ((t * es[i] + ey[i]) % 1f)
-            val x = ex[i] * w + Math.sin((t * 1.3f + ez[i]).toDouble()).toFloat() * 14 * d
-            val y = h * (1.05f - prog * 1.15f)
-            val a = (Math.sin(prog * Math.PI).toFloat() * (if (fire) 230 else 160)).toInt()
-            val r = ez[i] * d
-            p.color = Color.argb(a, 255, if (fire) 190 else 230, if (fire) 70 else 255)
-            cv.drawCircle(x, y, r, p)
-            p.color = Color.argb(a / 4, 255, 160, 40)
-            cv.drawCircle(x, y, r * 3f, p)
-        }
-        if (em != null) {
-            // qualche brace grande, vera
-            for (i in 0 until 5) {
-                val prog = ((t * 0.06f + i * 0.2f) % 1f)
-                val s = (16 + i * 4) * d
-                p.alpha = (Math.sin(prog * Math.PI).toFloat() * 255).toInt()
-                rf.set(w * (0.12f + i * 0.19f) - s, h * (1f - prog) - s, w * (0.12f + i * 0.19f) + s, h * (1f - prog) + s)
-                cv.drawBitmap(em, null, rf, p)
+            val fh = h * fk
+            var fw = fh * fl.width / fl.height
+            var fh2 = fh
+            if (fw > w * 0.98f) {
+                fw = w * 0.98f
+                fh2 = fw * fl.height / fl.width
             }
+            val enterF = ease3(t / 1.0f)
+            p.alpha = (255 * enterF).toInt()
+            cv.drawBitmap(fl, null, RectF(gx - fw / 2f, h * 0.97f - fh2 + (1f - enterF) * 30 * d, gx + fw / 2f, h * 0.97f + (1f - enterF) * 30 * d), p)
             p.alpha = 255
         }
         // Argi
@@ -276,7 +223,7 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
             val ah = h * 0.50f
             val aw = ah * art.width / art.height
             val enter = ease3(t / 0.9f)
-            val bob = Math.sin(t * 2.0).toFloat() * 4 * d
+            val bob = 0f
             val yb = h * 0.80f + (1f - enter) * 80 * d
             p.alpha = (255 * enter).toInt()
             cv.drawBitmap(art, null, RectF(w * 0.5f - aw / 2f - w * 0.0f, yb - ah + bob, w * 0.5f + aw / 2f, yb + bob), p)
@@ -287,14 +234,14 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
         p.textAlign = Paint.Align.CENTER
         val cnt = (n * ease3(t / 1.1f)).toInt()
         p.textSize = 120 * d
-        p.setShadowLayer(26 * d, 0f, 0f, Color.argb(220, 255, 140, 20))
+        p.setShadowLayer(14 * d, 0f, 3 * d, Color.argb(235, 90, 20, 0))
         p.color = Color.WHITE
         cv.drawText(cnt.toString(), gx, h * 0.30f, p)
         p.clearShadowLayer()
         p.typeface = fm
         p.textSize = 17 * d
         p.color = Color.argb(240, 255, 255, 255)
-        cv.drawText(if (n == 1) L.t("giorno senza scroll") else L.t("giorni senza scroll"), gx, h * 0.30f + 28 * d, p)
+        cv.drawText(if (n == 1) L.t("giorno") else L.t("giorni"), gx, h * 0.30f + 28 * d, p)
         // prossimo traguardo
         val nx = Streak.steps.firstOrNull { n < it }
         if (nx != null) {
@@ -312,7 +259,7 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
             cv.drawText(L.f("Prossimo traguardo: %d giorni · mancano %d", nx, nx - n), gx, by - 10 * d, p)
         }
         p.textAlign = Paint.Align.LEFT
-        postInvalidateOnAnimation()
+        if (t < 2.2f) postInvalidateOnAnimation()
     }
 }
 
@@ -332,108 +279,45 @@ private class LinedEdit(ctx: Context) : EditText(ctx) {
     }
 }
 
-private class CalView(ctx: Context, var ym: java.time.YearMonth, var sel: Long, val onPick: (Long) -> Unit, val onMonth: (Int) -> Unit) : View(ctx) {
-    private val d = ctx.resources.displayMetrics.density
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val hand = Typeface.create("cursive", Typeface.NORMAL)
-    private val ink = Color.parseColor("#2B3A67")
-    private val head = 56 * d
-    private val cellH = 52 * d
+/** Contenitore che intercetta lo scorrimento orizzontale del dito per voltare pagina. */
+private class SwipeFrame(ctx: Context, val onSwipe: (Int) -> Unit) : FrameLayout(ctx) {
+    private var x0 = 0f
+    private var y0 = 0f
+    private var drag = false
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
+    private val need = 70 * ctx.resources.displayMetrics.density
 
-    override fun onMeasure(w: Int, h: Int) {
-        val rows = ((ym.atDay(1).dayOfWeek.value - 1) + ym.lengthOfMonth() + 6) / 7
-        setMeasuredDimension(MeasureSpec.getSize(w), (head + rows * cellH + 8 * d).toInt())
-    }
-
-    private fun wobble(cv: Canvas, cx: Float, cy: Float, r: Float, seed: Int, col: Int) {
-        val path = Path()
-        val rnd = java.util.Random(seed.toLong())
-        for (i in 0..24) {
-            val a = i / 24.0 * Math.PI * 2.0 + 0.4
-            val rr = r * (1f + (rnd.nextFloat() - 0.5f) * 0.12f) + i * 0.12f * d
-            val x = cx + Math.cos(a).toFloat() * rr * 1.05f
-            val y = cy + Math.sin(a).toFloat() * rr * 0.85f
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 2.2f * d
-        p.color = col
-        cv.drawPath(path, p)
-        p.style = Paint.Style.FILL
-    }
-
-    override fun onDraw(cv: Canvas) {
-        val w = width.toFloat()
-        val cw = w / 7f
-        p.typeface = hand
-        p.textAlign = Paint.Align.CENTER
-        p.color = ink
-        p.textSize = 26 * d
-        val mo = ym.month.getDisplayName(java.time.format.TextStyle.FULL, Locale(L.lang))
-        cv.drawText(mo.replaceFirstChar { it.uppercase() } + " " + ym.year, w / 2f, 32 * d, p)
-        p.textSize = 30 * d
-        cv.drawText("‹", 22 * d, 33 * d, p)
-        cv.drawText("›", w - 22 * d, 33 * d, p)
-        p.textSize = 15 * d
-        p.color = Color.parseColor("#7C8DB5")
-        for (i in 0 until 7) {
-            val l = java.time.DayOfWeek.of(i + 1).getDisplayName(java.time.format.TextStyle.NARROW, Locale(L.lang))
-            cv.drawText(l.uppercase(), cw * i + cw / 2f, head - 6 * d, p)
-        }
-        val first = ym.atDay(1).dayOfWeek.value - 1
-        val today = LocalDate.now().toEpochDay()
-        val clean = Streak.days(context)
-        val fl = ArtCache.get(context, R.drawable.ai_flame)
-        for (dd in 1..ym.lengthOfMonth()) {
-            val idx = first + dd - 1
-            val cx = cw * (idx % 7) + cw / 2f
-            val cy = head + cellH * (idx / 7) + cellH / 2f
-            val day = ym.atDay(dd).toEpochDay()
-            if (day == sel) {
-                p.color = Color.argb(150, 255, 226, 90)
-                cv.drawRoundRect(RectF(cx - cw * 0.42f, cy - 20 * d, cx + cw * 0.42f, cy + 16 * d), 6 * d, 6 * d, p)
-            }
-            p.typeface = hand
-            p.textSize = 22 * d
-            p.color = if (day > today) Color.parseColor("#B7C3DB") else ink
-            cv.drawText(dd.toString(), cx, cy + 3 * d, p)
-            if (day == today) {
-                p.color = Color.parseColor("#2D6CDF")
-                cv.drawRect(cx - 13 * d, cy + 7 * d, cx + 13 * d, cy + 9 * d, p)
-            }
-            if (Diary.has(context, day)) wobble(cv, cx, cy - 4 * d, 17 * d, dd * 7 + ym.monthValue, Color.parseColor("#E5484D"))
-            if (clean.contains(day) && fl != null) {
-                val s = 15 * d
-                cv.drawBitmap(fl, null, RectF(cx - s / 2f, cy + 11 * d, cx + s / 2f, cy + 11 * d + s), p)
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; drag = false }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.x - x0
+                val dy = e.y - y0
+                if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 2f) drag = true
             }
         }
-        p.textAlign = Paint.Align.LEFT
+        return drag
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.action != MotionEvent.ACTION_UP) return true
-        val w = width.toFloat()
-        if (e.y < head - 14 * d) {
-            if (e.x < w * 0.25f) onMonth(-1) else if (e.x > w * 0.75f) onMonth(1)
-            return true
-        }
-        val col = (e.x / (w / 7f)).toInt().coerceIn(0, 6)
-        val row = ((e.y - head) / cellH).toInt()
-        if (row < 0) return true
-        val idx = row * 7 + col - (ym.atDay(1).dayOfWeek.value - 1)
-        if (idx in 0 until ym.lengthOfMonth()) {
-            sel = ym.atDay(idx + 1).toEpochDay()
-            onPick(sel)
-            invalidate()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                val dx = e.x - x0
+                if (drag && Math.abs(dx) > need) onSwipe(if (dx < 0f) 1 else -1)
+                drag = false
+            }
+            MotionEvent.ACTION_CANCEL -> drag = false
         }
         return true
     }
 }
 
 class NotebookActivity : Activity() {
-    private lateinit var col: LinearLayout
-    private var ym = java.time.YearMonth.now()
-    private var sel = LocalDate.now().toEpochDay()
+    private lateinit var holder: FrameLayout
+    private val today = LocalDate.now().toEpochDay()
+    private var sel = today
+    private var cur: View? = null
+    private var curEt: EditText? = null
     private val hand = Typeface.create("cursive", Typeface.NORMAL)
     private val ink = Color.parseColor("#2B3A67")
 
@@ -472,13 +356,8 @@ class NotebookActivity : Activity() {
             @Suppress("DEPRECATION")
             override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
         }
-        val sv = ScrollView(this)
-        sv.isVerticalScrollBarEnabled = false
-        col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(58), dp(16), dp(18), dp(40))
-        sv.addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(sv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        holder = SwipeFrame(this) { dir -> turn(dir) }
+        root.addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val back = TextView(this)
         back.text = "‹"
         back.textSize = 34f
@@ -489,7 +368,20 @@ class NotebookActivity : Activity() {
         root.addView(back, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
         root.fitsSystemWindows = true
         setContentView(root)
-        build()
+        val v = makePage(sel)
+        holder.addView(v)
+        cur = v
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persist()
+    }
+
+    private fun persist() {
+        val et = curEt ?: return
+        val t = et.text.toString()
+        if (t.trim() != Diary.get(this, sel).trim()) Diary.save(this, sel, t)
     }
 
     private fun ht(s: String, sp: Float, color: Int = ink): TextView {
@@ -501,52 +393,67 @@ class NotebookActivity : Activity() {
         return t
     }
 
-    private fun build() {
-        col.removeAllViews()
-        val title = ht(L.t("Il mio quaderno"), 34f)
-        title.setPadding(0, dp(8), 0, dp(2))
-        col.addView(title)
-        col.addView(ht(L.t("Ogni giorno scrivi cosa hai fatto invece di scrollare."), 17f, Color.parseColor("#5A6B96")))
-        val cal = CalView(this, ym, sel, { d -> sel = d; buildPage() }, { m -> ym = ym.plusMonths(m.toLong()); build() })
-        col.addView(cal, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(10) })
-        val page = LinearLayout(this)
-        page.orientation = LinearLayout.VERTICAL
-        page.tag = "page"
-        col.addView(page, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(14) })
-        buildPage()
+    private fun turn(dir: Int) {
+        val nd = sel + dir
+        if (nd > today || nd < today - 400) {
+            cur?.animate()?.translationX(-dir * dp(24).toFloat())?.setDuration(90)?.withEndAction { cur?.animate()?.translationX(0f)?.setDuration(120)?.start() }?.start()
+            return
+        }
+        persist()
+        val old = cur
+        sel = nd
+        val v = makePage(sel)
+        val w = holder.width.toFloat()
+        v.translationX = dir * w
+        holder.addView(v)
+        v.animate().translationX(0f).setDuration(260).start()
+        old?.animate()?.translationX(-dir * w)?.setDuration(260)?.withEndAction { holder.removeView(old) }?.start()
+        cur = v
     }
 
-    private fun buildPage() {
-        val page = col.findViewWithTag<LinearLayout>("page") ?: return
-        page.removeAllViews()
-        page.addView(ht(dayLabel(sel, true), 27f))
-        val saved = Stats.savedOn(this, sel)
-        val line = if (saved > 0) L.f("Quel giorno hai risparmiato circa %s.", Stats.hours(saved)) else L.t("Questa pagina è ancora bianca.")
+    private fun dateTitle(day: Long): String {
+        val d = LocalDate.ofEpochDay(day)
+        val mo = d.month.getDisplayName(java.time.format.TextStyle.FULL, Locale(L.lang))
+        return d.dayOfMonth.toString() + " " + mo
+    }
+
+    private fun makePage(day: Long): View {
+        val sv = ScrollView(this)
+        sv.isVerticalScrollBarEnabled = false
+        val page = LinearLayout(this)
+        page.orientation = LinearLayout.VERTICAL
+        page.setPadding(dp(58), dp(54), dp(18), dp(40))
+        sv.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        page.addView(ht(dateTitle(day), 38f))
+        val saved = Stats.savedOn(this, day)
+        val line = if (saved > 0) L.f("Quel giorno hai risparmiato circa %s.", Stats.hours(saved)) else if (day == today) L.t("Oggi, pagina nuova.") else L.t("Questa pagina è ancora bianca.")
         page.addView(ht(line, 18f, Color.parseColor("#E5484D")))
-        page.addView(ht(L.t("Cosa hai fatto in quel tempo?"), 19f).also { it.setPadding(0, dp(10), 0, dp(2)) })
+        page.addView(ht(L.t("Cosa hai fatto invece di scrollare?"), 19f).also { it.setPadding(0, dp(12), 0, dp(2)) })
         val et = LinedEdit(this)
-        et.setText(Diary.get(this, sel))
+        et.setText(Diary.get(this, day))
         et.typeface = hand
         et.textSize = 21f
         et.setTextColor(ink)
         et.setBackgroundColor(Color.TRANSPARENT)
         et.setPadding(0, dp(4), 0, dp(4))
         et.gravity = Gravity.TOP
-        et.minLines = 7
+        et.minLines = 9
         et.setLineSpacing(0f, 1.25f)
         et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         et.hint = L.t("Ho letto, ho camminato, ho chiamato…")
         et.setHintTextColor(Color.parseColor("#A9B6D3"))
         page.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        curEt = et
         val b = Kit.button(this, L.t("Segna sul quaderno"), Kit.Style.PRIMARY) {
-            val pts = Diary.save(this, sel, et.text.toString())
+            val pts = Diary.save(this, day, et.text.toString())
             Toast.makeText(this, if (pts > 0) L.f("Scritto! +%d punti", pts) else L.t("Scritto!"), Toast.LENGTH_SHORT).show()
-            build()
         }
         page.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(12) })
-        if (sel == LocalDate.now().toEpochDay() && Store.l(this, "ntp_day", -1L) != sel) {
+        if (day == today && Store.l(this, "ntp_day", -1L) != day) {
             page.addView(ht(L.t("Scrivere oggi vale 15 punti."), 16f, Color.parseColor("#5A6B96")).also { it.setPadding(0, dp(8), 0, 0) })
         }
+        page.addView(ht(L.t("Scorri col dito per cambiare giorno."), 15f, Color.parseColor("#8E9BC0")).also { it.setPadding(0, dp(14), 0, 0) })
+        return sv
     }
 }
 
@@ -587,7 +494,6 @@ object ShareCard {
                 if (m >= 1440) arrayOf("treasure", "bg_golden", L.t("Un giorno intero"), L.t("riconquistato dagli schermi"))
                 else arrayOf("hourglass", "bg_teal", L.t("Tempo mio"), L.t("e non lo regalo ai feed"))
             }
-            "wrapped" -> arrayOf(if (n >= 14) "crown" else "celebrate", "bg_lavender", L.t("Il mio anno con Argina"), L.t("meno scroll, più vita"))
             else -> when {
                 n > 0 && Streak.steps.contains(n) -> arrayOf("celebrate", "bg_golden", L.t("Traguardo raggiunto!"), L.f("%d giorni di fila", n))
                 n >= 7 && n >= best -> arrayOf("crown", "bg_golden", L.t("Record personale"), L.f("%d giorni di fila", n))
@@ -753,168 +659,12 @@ object ShareCard {
     }
 
     fun choose(a: Activity) {
-        val names = arrayOf(L.t("La mia serie"), L.t("Il tempo risparmiato"), L.t("Il mio anno (Wrapped)"))
-        val kinds = arrayOf("streak", "saved", "wrapped")
+        val names = arrayOf(L.t("La mia serie"), L.t("Il tempo risparmiato"))
+        val kinds = arrayOf("streak", "saved")
         android.app.AlertDialog.Builder(a)
             .setTitle(L.t("Cosa vuoi condividere?"))
             .setItems(names) { _, w -> share(a, kinds[w]) }
             .show()
-    }
-}
-
-// ------------------------------------------------------------------ Wrapped di fine anno
-
-object Wrapped {
-    fun target(): LocalDate {
-        val t = LocalDate.now()
-        val ny = LocalDate.of(t.year, 12, 31)
-        return if (t.isAfter(ny)) LocalDate.of(t.year + 1, 12, 31) else ny
-    }
-
-    fun daysLeft(): Int = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), target()).toInt()
-    fun ready(): Boolean = daysLeft() <= 0
-}
-
-private class WrapView(ctx: Context, val act: Activity) : View(ctx) {
-    private val d = ctx.resources.displayMetrics.density
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val fb = artFont(ctx, true)
-    private val fm = artFont(ctx, false)
-    private var idx = 0
-    private var t0 = SystemClock.uptimeMillis()
-    private val total = 7
-    private val SLIDE = 5200L
-    private val bgs = arrayOf("bg_lavender", "bg_sunrise", "bg_teal", "bg_night", "bg_golden", "bg_rose", "bg_cobalt")
-    private val rf = RectF()
-
-    private fun go(i: Int) {
-        if (i < 0) return
-        if (i >= total) {
-            act.finish()
-            return
-        }
-        idx = i
-        t0 = SystemClock.uptimeMillis()
-    }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        postInvalidateOnAnimation()
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_UP) {
-            if (idx == total - 1 && e.y > height * 0.66f && e.y < height * 0.80f) {
-                ShareCard.share(act, "wrapped")
-            } else if (e.x < width * 0.3f) go(idx - 1) else go(idx + 1)
-        }
-        return true
-    }
-
-    private fun txt(cv: Canvas, s: String, x: Float, y: Float, size: Float, bold: Boolean, color: Int, maxW: Float) {
-        p.typeface = if (bold) fb else fm
-        p.textSize = size
-        p.color = color
-        val w = p.measureText(s)
-        if (w > maxW) p.textSize = size * maxW / w
-        cv.drawText(s, x, y, p)
-    }
-
-    override fun onDraw(cv: Canvas) {
-        val c = context
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val now = SystemClock.uptimeMillis()
-        val t = (now - t0) / 1000f
-        if (now - t0 > SLIDE && idx < total - 1) go(idx + 1)
-        val bg = ArtPack.get(c, bgs[idx] + "_01")
-        if (bg != null) {
-            val sc = Math.max(w / bg.width, h / bg.height) * (1f + 0.05f * t / 5f)
-            val sw = w / sc
-            val sh = h / sc
-            val l = (bg.width - sw) / 2f
-            val tp = (bg.height - sh) / 2f
-            cv.drawBitmap(bg, Rect(l.toInt(), tp.toInt(), (l + sw).toInt(), (tp + sh).toInt()), RectF(0f, 0f, w, h), p)
-        } else cv.drawColor(Color.parseColor("#2D1B69"))
-        p.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(90, 5, 8, 30), Color.argb(190, 5, 8, 30), Shader.TileMode.CLAMP)
-        cv.drawRect(0f, 0f, w, h, p)
-        p.shader = null
-        // barre in alto
-        for (i in 0 until total) {
-            val bw = (w - 32 * d) / total
-            val x = 16 * d + i * bw
-            p.color = Color.argb(80, 255, 255, 255)
-            cv.drawRoundRect(RectF(x + 2 * d, 44 * d, x + bw - 2 * d, 47 * d), 2 * d, 2 * d, p)
-            val f = if (i < idx) 1f else if (i == idx) (now - t0).toFloat() / SLIDE else 0f
-            p.color = Color.WHITE
-            cv.drawRoundRect(RectF(x + 2 * d, 44 * d, x + 2 * d + (bw - 4 * d) * f.coerceIn(0f, 1f), 47 * d), 2 * d, 2 * d, p)
-        }
-        p.textAlign = Paint.Align.CENTER
-        val cx = w / 2f
-        val k = ease3(t / 0.9f)
-        val mins = Stats.minutesTotal(c)
-        val year = LocalDate.now().year
-        var pose = "wave"
-        var small = ""
-        var big = ""
-        var cap1 = ""
-        var cap2 = ""
-        when (idx) {
-            0 -> { pose = "wave"; small = L.t("Argina Wrapped"); big = year.toString(); cap1 = L.t("Il tuo anno senza scroll."); cap2 = L.t("Tocca per cominciare") }
-            1 -> { pose = "hourglass"; small = L.t("Hai risparmiato"); big = Stats.hours((mins * k).toInt()); cap1 = L.f("Sono circa %d giornate intere.", mins / 1440); cap2 = L.f("O %d film guardati davvero.", mins / 110) }
-            2 -> { pose = "flame"; small = L.t("La tua serie migliore"); big = (Streak.best(c) * k).toInt().toString(); cap1 = L.t("giorni di fila"); cap2 = L.f("Giorni puliti in tutto: %d", Streak.days(c).size) }
-            3 -> { pose = "shield"; small = L.t("Argina ti ha fermato"); big = (Stats.total(c) * k).toInt().toString(); cap1 = L.t("volte"); cap2 = L.t("Ogni volta hai scelto tu.") }
-            4 -> { pose = "treasure"; small = L.t("Punti guadagnati"); big = (Game.pts(c) * k).toInt().toString(); cap1 = L.f("Livello %d", Game.level(c)); cap2 = Game.title(Game.level(c)) }
-            5 -> { pose = "happy"; small = L.t("Il tuo quaderno"); big = (Diary.count(c) * k).toInt().toString(); cap1 = L.t("pagine scritte"); cap2 = L.t("Questo è ciò che hai fatto invece.") }
-            else -> {
-                val b = Streak.best(c)
-                val title = if (b >= 100) L.t("Il Muro") else if (b >= 30) L.t("La Fiamma") else if (b >= 14) L.t("Lo Scalatore") else if (b >= 7) L.t("Il Costruttore") else L.t("L'Esploratore")
-                pose = if (b >= 30) "crown" else "celebrate"
-                small = L.t("Quest'anno sei stato")
-                big = title
-                cap1 = if (Wrapped.ready()) L.t("Grazie per esserci stato.") else L.f("Anteprima · il definitivo arriva tra %d giorni", Wrapped.daysLeft())
-                cap2 = L.t("Condividi il tuo anno")
-            }
-        }
-        val art = ArtPack.get(c, "pose_" + pose + "_01")
-        if (art != null) {
-            val ah = h * 0.34f
-            val aw = ah * art.width / art.height
-            val yb = h * 0.84f + (1f - k) * 120 * d + Math.sin(t * 2.0).toFloat() * 5 * d
-            p.alpha = (255 * k).toInt()
-            rf.set(cx - aw / 2f, yb - ah, cx + aw / 2f, yb)
-            cv.drawBitmap(art, null, rf, p)
-            p.alpha = 255
-        }
-        p.setShadowLayer(16 * d, 0f, 4 * d, Color.argb(150, 0, 0, 0))
-        txt(cv, small, cx, h * 0.17f, 22 * d, false, Color.argb((255 * k).toInt(), 255, 255, 255), w - 48 * d)
-        txt(cv, big, cx, h * 0.29f, 70 * d, true, Color.WHITE, w - 48 * d)
-        p.clearShadowLayer()
-        txt(cv, cap1, cx, h * 0.355f, 21 * d, true, Color.argb((255 * k).toInt(), 255, 240, 190), w - 48 * d)
-        txt(cv, cap2, cx, h * 0.395f, 16 * d, false, Color.argb((230 * k).toInt(), 255, 255, 255), w - 48 * d)
-        if (idx == total - 1) {
-            val r = RectF(cx - 130 * d, h * 0.69f, cx + 130 * d, h * 0.69f + 54 * d)
-            p.color = Color.WHITE
-            cv.drawRoundRect(r, 27 * d, 27 * d, p)
-            txt(cv, L.t("Condividi"), cx, r.centerY() + 7 * d, 18 * d, true, Color.parseColor("#6A2FD6"), 200 * d)
-        }
-        p.textAlign = Paint.Align.LEFT
-        postInvalidateOnAnimation()
-    }
-}
-
-class WrappedActivity : Activity() {
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(L.wrap(newBase))
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        L.init(this)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        setContentView(WrapView(this, this))
     }
 }
 
@@ -939,89 +689,144 @@ object Brain {
     }
 }
 
-class BrainView(ctx: Context, private val days: Int) : View(ctx) {
+/** Disegna il cervello vero (immagini ritagliate tutte con lo stesso riquadro, quindi allineate). */
+object BrainImg {
+    /** alphas: quanto e' acceso ciascuno dei 6 settori (0..1). */
+    fun draw(cv: Canvas, c: Context, pt: Paint, box: RectF, alphas: FloatArray, base: Float = 1f) {
+        val off = ArtPack.get(c, "brain_off") ?: return
+        val sc = Math.min(box.width() / off.width, box.height() / off.height)
+        val w = off.width * sc
+        val h = off.height * sc
+        val dst = RectF(box.centerX() - w / 2f, box.centerY() - h / 2f, box.centerX() + w / 2f, box.centerY() + h / 2f)
+        pt.alpha = (255 * base).toInt()
+        cv.drawBitmap(off, null, dst, pt)
+        for (i in 0 until 6) {
+            val a = alphas[i]
+            if (a <= 0.01f) continue
+            val z = ArtPack.get(c, "brain_zone_" + (i + 1)) ?: continue
+            pt.alpha = (255 * a).toInt().coerceIn(0, 255)
+            cv.drawBitmap(z, null, dst, pt)
+        }
+        pt.alpha = 255
+    }
+
+    fun fit(c: Context, box: RectF): RectF {
+        val off = ArtPack.get(c, "brain_off") ?: return box
+        val sc = Math.min(box.width() / off.width, box.height() / off.height)
+        val w = off.width * sc
+        val h = off.height * sc
+        return RectF(box.centerX() - w / 2f, box.centerY() - h / 2f, box.centerX() + w / 2f, box.centerY() + h / 2f)
+    }
+}
+
+/** Il cervello della pagina dedicata: le zone si accendono in base ai giorni; toccando una descrizione si illumina la sua. */
+class BrainView(private val ctx: Context, private val days: Int) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
-    private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val t0 = SystemClock.uptimeMillis()
-    private val rnd = java.util.Random(7)
-    private val folds = Array(46) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), rnd.nextFloat() * 6.28f, 0.03f + rnd.nextFloat() * 0.05f) }
-    // regioni: cx, cy, rx, ry (normalizzati), indice in Brain.parts
-    private val regs = arrayOf(
-        floatArrayOf(0.27f, 0.42f, 0.22f, 0.22f, 3f),
-        floatArrayOf(0.54f, 0.30f, 0.21f, 0.21f, 2f),
-        floatArrayOf(0.77f, 0.47f, 0.15f, 0.18f, 4f),
-        floatArrayOf(0.47f, 0.62f, 0.26f, 0.12f, 1f),
-        floatArrayOf(0.72f, 0.73f, 0.14f, 0.09f, 0f),
-        floatArrayOf(0.50f, 0.50f, 0.11f, 0.11f, 5f)
-    )
+    private val fb = artFont(ctx, true)
+    private var sel = -1
+    private var selT = 0L
+
+    fun select(i: Int) {
+        sel = if (i == sel) -1 else i
+        selT = SystemClock.uptimeMillis()
+        invalidate()
+    }
 
     override fun onMeasure(w: Int, h: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(w), (300 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (290 * d).toInt())
     }
 
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         val t = (SystemClock.uptimeMillis() - t0) / 1000f
-        val bw = Math.min(w * 0.92f, h * 1.35f)
-        val bh = bw * 0.72f
-        val ox = (w - bw) / 2f
-        val oy = (h - bh) / 2f - 4 * d
         val k = ease3(t / 1.4f)
-        // alone
-        pt.shader = RadialGradient(w / 2f, h / 2f, bw * 0.62f, Color.argb(90, 140, 120, 255), Color.argb(0, 140, 120, 255), Shader.TileMode.CLAMP)
+        val sk = ease3((SystemClock.uptimeMillis() - selT) / 260f)
+        pt.shader = RadialGradient(w / 2f, h * 0.52f, w * 0.55f, Color.argb(80, 140, 120, 255), Color.argb(0, 140, 120, 255), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, h, pt)
         pt.shader = null
-        // tronco
-        pt.color = Color.parseColor("#3A3F63")
-        cv.drawRoundRect(RectF(ox + bw * 0.55f, oy + bh * 0.78f, ox + bw * 0.62f, oy + bh * 1.02f), 6 * d, 6 * d, pt)
-        // sagoma
+        val al = FloatArray(6)
+        for (i in 0 until 6) {
+            val p = Brain.p(days, i) * k
+            al[i] = if (sel < 0) p else if (i == sel) p + (1f - p) * sk else p * (1f - 0.7f * sk)
+        }
+        BrainImg.draw(cv, ctx, pt, RectF(8 * d, 24 * d, w - 8 * d, h - 8 * d), al)
+        if (sel >= 0) {
+            pt.typeface = fb
+            pt.textAlign = Paint.Align.CENTER
+            pt.textSize = 16 * d
+            pt.color = Color.parseColor(Brain.parts[sel][2])
+            cv.drawText(L.t(Brain.parts[sel][0]), w / 2f, 20 * d, pt)
+            pt.textAlign = Paint.Align.LEFT
+        }
+        if (t < 1.6f || SystemClock.uptimeMillis() - selT < 300) postInvalidateOnAnimation()
+    }
+}
+
+/** Scheda della Home: lo stesso cervello, meta' grigia (prima) e meta' a colori (adesso). */
+class BrainHero(private val ctx: Context, private val days: Int) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val t0 = SystemClock.uptimeMillis()
+    private val fb = artFont(ctx, true)
+    private val fm = artFont(ctx, false)
+
+    override fun onMeasure(w: Int, h: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(w), (250 * d).toInt())
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val t = (SystemClock.uptimeMillis() - t0) / 1000f
+        val k = ease3(t / 1.4f)
         val clip = Path()
-        for (r in regs) {
-            clip.addOval(RectF(ox + bw * (r[0] - r[2]), oy + bh * (r[1] - r[3]), ox + bw * (r[0] + r[2]), oy + bh * (r[1] + r[3])), Path.Direction.CW)
-        }
-        pt.color = Color.parseColor("#3A3F63")
-        cv.drawPath(clip, pt)
-        cv.save()
+        clip.addRoundRect(RectF(0f, 0f, w, h), 26 * d, 26 * d, Path.Direction.CW)
         cv.clipPath(clip)
-        for (r in regs) {
-            val i = r[4].toInt()
-            val pr = Brain.p(days, i) * k
-            val col = Color.parseColor(Brain.parts[i][2])
-            val pulse = 0.85f + 0.15f * Math.sin(t * 2.0 + i).toFloat()
-            val cxp = ox + bw * r[0]
-            val cyp = oy + bh * r[1]
-            val rr = bw * Math.max(r[2], r[3])
-            pt.shader = RadialGradient(cxp, cyp, rr * 1.15f, Color.argb((255 * (0.25f + 0.75f * pr) * pulse).toInt().coerceIn(0, 255), Color.red(col), Color.green(col), Color.blue(col)), Color.argb((70 + 120 * pr).toInt(), Color.red(col) / 2, Color.green(col) / 2, Color.blue(col) / 2), Shader.TileMode.CLAMP)
-            cv.drawOval(RectF(cxp - bw * r[2], cyp - bh * r[3], cxp + bw * r[2], cyp + bh * r[3]), pt)
-            pt.shader = null
-        }
-        // pieghe
-        pt.style = Paint.Style.STROKE
-        pt.strokeWidth = 2f * d
-        pt.color = Color.argb(70, 10, 10, 40)
-        for (f in folds) {
-            val x = ox + bw * (0.1f + f[0] * 0.8f)
-            val y = oy + bh * (0.1f + f[1] * 0.8f)
-            val path = Path()
-            path.moveTo(x, y)
-            path.cubicTo(x + bw * f[3], y - bw * 0.03f, x + bw * f[3] * 1.5f, y + bw * 0.04f, x + bw * f[3] * 2.2f * Math.cos(f[2].toDouble()).toFloat(), y + bw * f[3] * 2f * Math.sin(f[2].toDouble()).toFloat())
-            cv.drawPath(path, pt)
-        }
-        pt.style = Paint.Style.FILL
+        val half = w / 2f
+        pt.shader = LinearGradient(0f, 0f, w, h, intArrayOf(Color.parseColor("#1B1740"), Color.parseColor("#2A2570"), Color.parseColor("#4B33A8")), null, Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h, pt)
+        pt.shader = RadialGradient(w * 0.74f, h * 0.5f, w * 0.42f, Color.argb(120, 255, 140, 200), Color.argb(0, 255, 140, 200), Shader.TileMode.CLAMP)
+        cv.drawRect(half, 0f, w, h, pt)
+        pt.shader = null
+        pt.color = Color.argb(110, 40, 44, 64)
+        cv.drawRect(0f, 0f, half, h, pt)
+        val box = RectF(10 * d, 46 * d, w - 10 * d, h - 40 * d)
+        val none = FloatArray(6)
+        val al = FloatArray(6)
+        for (i in 0 until 6) al[i] = Brain.p(days, i) * k
+        cv.save()
+        cv.clipRect(0f, 0f, half, h)
+        BrainImg.draw(cv, ctx, pt, box, none)
         cv.restore()
-        // scintille tra le zone attive
-        for (i in 0 until 14) {
-            val r = regs[i % regs.size]
-            val pr = Brain.p(days, r[4].toInt()) * k
-            if (pr < 0.2f) continue
-            val a = (t * 0.9f + i * 1.7f)
-            val x = ox + bw * (r[0] + Math.cos(a.toDouble()).toFloat() * r[2] * 0.7f)
-            val y = oy + bh * (r[1] + Math.sin(a.toDouble() * 1.3).toFloat() * r[3] * 0.7f)
-            pt.color = Color.argb((160 * pr * (0.5f + 0.5f * Math.sin(t * 4.0 + i).toFloat())).toInt().coerceIn(0, 255), 255, 255, 255)
-            cv.drawCircle(x, y, 2.4f * d, pt)
-        }
-        postInvalidateOnAnimation()
+        cv.save()
+        cv.clipRect(half, 0f, w, h)
+        BrainImg.draw(cv, ctx, pt, box, al)
+        cv.restore()
+        pt.shader = LinearGradient(0f, 20 * d, 0f, h - 20 * d, Color.argb(0, 255, 255, 255), Color.argb(170, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRect(half - 1 * d, 20 * d, half + 1 * d, h - 20 * d, pt)
+        pt.shader = null
+        pt.textAlign = Paint.Align.CENTER
+        pt.typeface = fm
+        pt.textSize = 14 * d
+        pt.color = Color.argb(210, 215, 218, 235)
+        cv.drawText(L.t("Prima"), half / 2f, 32 * d, pt)
+        pt.typeface = fb
+        pt.color = Color.parseColor("#FFE27A")
+        cv.drawText(L.t("Adesso"), half + half / 2f, 32 * d, pt)
+        pt.textSize = 28 * d
+        pt.color = Color.WHITE
+        pt.setShadowLayer(12 * d, 0f, 0f, Color.argb(160, 255, 200, 90))
+        cv.drawText((Brain.overall(days) * 100).toInt().toString() + "%", half + half / 2f, h - 14 * d, pt)
+        pt.clearShadowLayer()
+        pt.typeface = fm
+        pt.textSize = 13 * d
+        pt.color = Color.argb(220, 255, 255, 255)
+        cv.drawText(L.t("Il tuo cervello"), half / 2f, h - 16 * d, pt)
+        pt.textAlign = Paint.Align.LEFT
+        if (t < 1.6f) postInvalidateOnAnimation()
     }
 }
 
@@ -1058,8 +863,9 @@ class BrainActivity : Activity() {
         x.setOnClickListener { finish() }
         col.addView(x)
         col.addView(tv(L.t("Il tuo cervello"), 30f, Color.WHITE, true), lp(12))
-        col.addView(tv(L.f("%d giorni senza feed", days), 15f, Color.parseColor("#C9C2FF"), false), lp(4))
-        col.addView(BrainView(this, days), lp(8))
+        col.addView(tv(if (days == 1) L.t("1 giorno senza feed") else L.f("%d giorni senza feed", days), 15f, Color.parseColor("#C9C2FF"), false), lp(4))
+        val bv = BrainView(this, days)
+        col.addView(bv, lp(8))
         val pct = (Brain.overall(days) * 100).toInt()
         val big = tv(pct.toString() + "%", 54f, Color.parseColor("#FFE27A"), true)
         big.gravity = Gravity.CENTER
@@ -1079,6 +885,10 @@ class BrainActivity : Activity() {
             val c = Color.parseColor(Brain.parts[i][2])
             val top = LinearLayout(this)
             top.orientation = LinearLayout.HORIZONTAL
+            val ic = ImageView(this)
+            ArtPack.get(this, "zone_icon_" + (i + 1))?.let { ic.setImageBitmap(it) }
+            top.gravity = Gravity.CENTER_VERTICAL
+            top.addView(ic, LinearLayout.LayoutParams(dp(34), dp(34)).also { it.rightMargin = dp(10) })
             val nm = tv(L.t(Brain.parts[i][0]), 16f, c, true)
             top.addView(nm, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val pr = Brain.p(days, i)
@@ -1089,6 +899,10 @@ class BrainActivity : Activity() {
             bar.color = c
             r.addView(bar, lp(8).also { it.height = dp(10) })
             r.addView(tv(L.t(Brain.parts[i][3]), 13.5f, Color.parseColor("#D8D3FF"), false), lp(8))
+            r.setOnClickListener {
+                bv.select(i)
+                sv.smoothScrollTo(0, 0)
+            }
             col.addView(r, lp(10))
         }
         col.addView(tv(L.t("Stima indicativa, basata su ricerche generali sull'uso dei social. Non è una diagnosi."), 12f, Color.parseColor("#9A93D6"), false), lp(10))

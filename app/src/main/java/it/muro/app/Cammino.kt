@@ -2,6 +2,9 @@ package it.muro.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.ComposeShader
+import android.graphics.PorterDuff
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -203,8 +206,68 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         g.shader = LinearGradient(0f, H, 0f, 0f, cols, ps, Shader.TileMode.CLAMP)
         bg = g
 
+        buildBands(W, H)
         makeDecos(W, H)
         makeExtras(W, H)
+    }
+
+    private class Band(val top: Float, val bottom: Float, val ground: Paint, val road: Paint, val edge: Paint)
+    private val bands = ArrayList<Band>()
+    private val gTex = arrayOf("tex_grass", "tex_forest", "tex_rock", "tex_sand", "tex_snow", "tex_ash", "tex_clouds", "tex_space")
+    private val pTex = arrayOf("path_dirt", "path_dirt", "path_stone", "path_sand", "path_snow", "path_lava", "path_cloud", "path_space")
+    private val eCol = intArrayOf(
+        Color.parseColor("#5E7F2A"), Color.parseColor("#2C5A33"), Color.parseColor("#6E5238"), Color.parseColor("#C99A2E"),
+        Color.parseColor("#6C9BD4"), Color.parseColor("#2A2230"), Color.parseColor("#E58BC1"), Color.parseColor("#7B3FD0")
+    )
+
+    private fun texShader(name: String, tile: Float): BitmapShader? {
+        val bm = ArtPack.get(ctx, name) ?: return null
+        val sh = BitmapShader(bm, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        val mx = Matrix()
+        val k = tile / bm.width
+        mx.setScale(k, k)
+        sh.setLocalMatrix(mx)
+        return sh
+    }
+
+    /** Terreno e strada con le texture illustrate, una fascia per ogni ambiente, con sfumatura tra una e l'altra. */
+    private fun buildBands(W: Float, H: Float) {
+        bands.clear()
+        val fade = 120f * d
+        var s0 = 0
+        for (i in 1..m) {
+            if (i == m || biome(i) != biome(s0)) {
+                val b = biome(s0)
+                val bottom = if (s0 == 0) H else py[s0] + stepPx / 2f
+                val top = if (i == m) 0f else py[i - 1] - stepPx / 2f
+                val gs = texShader(gTex[b], 190f * d)
+                val ps = texShader(pTex[b], 120f * d)
+                if (gs != null && ps != null) {
+                    val gp = Paint(Paint.ANTI_ALIAS_FLAG)
+                    gp.isFilterBitmap = true
+                    if (i == m) {
+                        gp.shader = gs
+                    } else {
+                        gp.shader = ComposeShader(gs, LinearGradient(0f, top + fade, 0f, top, Color.argb(255, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN)
+                    }
+                    val rp = Paint(Paint.ANTI_ALIAS_FLAG)
+                    rp.isFilterBitmap = true
+                    rp.shader = ps
+                    rp.style = Paint.Style.STROKE
+                    rp.strokeCap = Paint.Cap.ROUND
+                    rp.strokeJoin = Paint.Join.ROUND
+                    rp.strokeWidth = 33f * d
+                    val ep = Paint(Paint.ANTI_ALIAS_FLAG)
+                    ep.style = Paint.Style.STROKE
+                    ep.strokeCap = Paint.Cap.ROUND
+                    ep.strokeJoin = Paint.Join.ROUND
+                    ep.strokeWidth = 39f * d
+                    ep.color = eCol[b]
+                    bands.add(Band(top, bottom, gp, rp, ep))
+                }
+                s0 = i
+            }
+        }
     }
 
     private fun makeExtras(W: Float, H: Float) {
@@ -761,11 +824,21 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         val vt = clipR.top - 140f * d
         val vb = clipR.bottom + 140f * d
         cv.drawRect(0f, 0f, W, H, gp)
-
-        // macchie di terreno
-        for (q in patches) {
-            if (q.y < vt - q.r || q.y > vb + q.r) continue
-            blob(cv, q.x, q.y, q.r, q.c, q.v)
+        val tex = bands.isNotEmpty()
+        if (tex) {
+            // dall'alto verso il basso: ogni fascia sfuma in alto sopra quella che sta sopra di lei
+            for (k in bands.indices.reversed()) {
+                val bd = bands[k]
+                val bot = bd.bottom + 120f * d
+                if (bot < vt || bd.top > vb) continue
+                cv.drawRect(0f, Math.max(bd.top, vt), W, Math.min(bot, vb), bd.ground)
+            }
+        } else {
+            // macchie di terreno
+            for (q in patches) {
+                if (q.y < vt - q.r || q.y > vb + q.r) continue
+                blob(cv, q.x, q.y, q.r, q.c, q.v)
+            }
         }
         // ruscello
         if (riverA.isEmpty.not() && vb > py[3] - stepPx && clipR.bottom > 0) {
@@ -806,33 +879,30 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         cv.translate(0f, 5f * d)
         cv.drawPath(path, p)
         cv.restore()
-        p.strokeWidth = 34f * d
-        p.color = Color.parseColor("#B08A52")
-        cv.drawPath(path, p)
-        p.strokeWidth = 27f * d
-        p.color = Color.parseColor("#EAD7A8")
-        cv.drawPath(path, p)
-        p.strokeWidth = 12f * d
-        p.color = Color.argb(38, 120, 90, 40)
-        cv.drawPath(path, p)
-        p.strokeWidth = 3f * d
-        p.color = Color.argb(150, 255, 255, 255)
-        p.pathEffect = DashPathEffect(floatArrayOf(10f * d, 14f * d), 0f)
-        cv.drawPath(path, p)
-        p.pathEffect = null
-        p.style = Paint.Style.FILL
-        for (q in pebbles) {
-            if (q[1] < vt || q[1] > vb) continue
-            p.color = if (q[3] < 0.5f) Color.parseColor("#9C9488") else Color.parseColor("#C9C1B2")
-            cv.drawCircle(q[0], q[1], q[2], p)
+        if (bands.isNotEmpty()) {
+            for (bd in bands) {
+                if (bd.bottom < vt || bd.top > vb) continue
+                cv.save()
+                cv.clipRect(0f, bd.top, W, bd.bottom)
+                cv.drawPath(path, bd.edge)
+                cv.drawPath(path, bd.road)
+                cv.restore()
+            }
+        } else {
+            p.strokeWidth = 34f * d
+            p.color = Color.parseColor("#B08A52")
+            cv.drawPath(path, p)
+            p.strokeWidth = 27f * d
+            p.color = Color.parseColor("#EAD7A8")
+            cv.drawPath(path, p)
         }
         p.style = Paint.Style.STROKE
         // tratto gia' percorso: oro
         p.strokeWidth = 34f * d
         p.color = Color.argb(70, 255, 200, 61)
         cv.drawPath(done, p)
-        p.strokeWidth = 22f * d
-        p.color = gold
+        p.strokeWidth = 20f * d
+        p.color = Color.argb(205, 255, 200, 61)
         cv.drawPath(done, p)
         p.strokeWidth = 8f * d
         p.color = Color.argb(160, 255, 255, 255)

@@ -62,10 +62,10 @@ class GuardService : AccessibilityService() {
 
     /** Sullo schermo c'e' il tuo nome (profilo/canale): i tuoi video restano liberi. */
     private fun ownShown(root: AccessibilityNodeInfo, key: String): Boolean {
-        val hnd = Store.s(this, key, "").trim().removePrefix("@")
-        if (hnd.length < 2) return false
+        val hs = Store.s(this, key, "").split(",", " ", ";", "\n").map { it.trim().removePrefix("@") }.filter { it.length >= 2 }
+        if (hs.isEmpty()) return false
         return try {
-            root.findAccessibilityNodeInfosByText(hnd).any { it.isVisibleToUser }
+            hs.any { hnd -> root.findAccessibilityNodeInfosByText(hnd).any { it.isVisibleToUser } }
         } catch (e: Exception) {
             false
         }
@@ -260,7 +260,7 @@ class GuardService : AccessibilityService() {
         }
         if (pkg in ytPkgs) {
             // YouTube e Studio non vengono mai bloccati: si chiude solo quando si apre uno Short
-            if (Entitlements.feedBlocking(this) && !Gates.emergencyActive(this) && inYtShorts(root, pkg) && !ownShown(root, "own_yt")) kick(L.t("Argina: Shorts bloccati"), false)
+            if (Entitlements.feedBlocking(this) && inYtShorts(root, pkg) && !ownShown(root, "own_yt")) kick(L.t("Argina: Shorts bloccati"), false)
             return
         }
         if (Gates.socialOpen(this) || !Entitlements.feedBlocking(this)) return
@@ -280,9 +280,9 @@ class GuardService : AccessibilityService() {
                 visId(root, pkg, "row_profile_header")
             if (inIgReels(root, pkg)) {
                 if (!own && !ownShown(root, "own_ig")) kick(L.t("Argina: Reels bloccati"), false)
-            } else if (!own && !onProfile && inIgPost(root, pkg)) {
+            } else if (!own && !onProfile && !ownShown(root, "own_ig") && inIgPost(root, pkg)) {
                 kick(L.t("Argina: feed bloccato"), true)
-            } else if (!own && !onProfile && feedSel) {
+            } else if (!own && !onProfile && !ownShown(root, "own_ig") && feedSel) {
                 kick(L.t("Argina: feed bloccato"), true)
             }
             return

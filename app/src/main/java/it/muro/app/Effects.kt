@@ -173,6 +173,42 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
         return c * c * (3f - 2f * c)
     }
 
+    private class Brick(val sx0: Int, val sy0: Int, val sx1: Int, val sy1: Int, val cx: Float, val cy: Float, val w: Float, val h: Float, val side: Float, val delay: Float, val rot: Float, val dy: Float)
+
+    private val bricks = ArrayList<Brick>()
+
+    /** Taglia il logo in file di mattoncini sfalsati, come un vero muro. */
+    private fun buildBricks(bw: Int, bh: Int) {
+        val rnd = java.util.Random(7)
+        val rows = 12
+        val cols = 7
+        val tw = 1f / cols
+        val th = 1f / rows
+        for (r in 0 until rows) {
+            val off = if (r % 2 == 1) tw / 2f else 0f
+            val xs = ArrayList<Float>()
+            xs.add(0f)
+            var x = off
+            if (off == 0f) x = tw
+            while (x < 0.999f) {
+                xs.add(x)
+                x += tw
+            }
+            xs.add(1f)
+            for (i in 0 until xs.size - 1) {
+                val x0 = xs[i]
+                val x1 = xs[i + 1]
+                if (x1 - x0 < 0.02f) continue
+                val cxn = (x0 + x1) / 2f
+                val cyn = r * th + th / 2f
+                val rel = (cxn - 0.5f) * 2f
+                val side = if (rel < 0f) -1f else 1f
+                val delay = (1f - Math.abs(rel)) * 0.38f + rnd.nextFloat() * 0.12f
+                bricks.add(Brick((x0 * bw).toInt(), (r * th * bh).toInt(), (x1 * bw).toInt(), ((r + 1) * th * bh).toInt(), cxn, cyn, x1 - x0, th, side, delay, 6f + rnd.nextFloat() * 22f, (rnd.nextFloat() - 0.3f) * 0.12f))
+            }
+        }
+    }
+
     private fun back(x: Float): Float {
         val c = x.coerceIn(0f, 1f) - 1f
         return c * c * (2.6f * c + 1.6f) + 1f
@@ -252,24 +288,29 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
                 val half = s * (0.004f + 0.03f * g)
                 cv.drawRect(-half, -s * 0.46f, half, s * 0.46f, p)
             }
-            // le due ante del muro si aprono verso l'esterno
-            val sw = Math.max(0.03f, 1f - 0.97f * opened)
-            val dark = (150 * opened).toInt()
-            p.colorFilter = android.graphics.PorterDuffColorFilter(Color.argb(dark, 40, 20, 5), android.graphics.PorterDuff.Mode.SRC_ATOP)
-            cv.save()
-            cv.translate(-s / 2f, 0f)
-            cv.scale(sw, 1f)
-            src.set(0, 0, bw / 2, bh)
-            rf.set(0f, -s / 2f, s / 2f, s / 2f)
-            cv.drawBitmap(bmp, src, rf, p)
-            cv.restore()
-            cv.save()
-            cv.translate(s / 2f, 0f)
-            cv.scale(sw, 1f)
-            src.set(bw / 2, 0, bw, bh)
-            rf.set(-s / 2f, -s / 2f, 0f, s / 2f)
-            cv.drawBitmap(bmp, src, rf, p)
-            cv.restore()
+            // il muro e' fatto di tanti mattoncini: si allentano, poi scivolano via verso l'esterno, a ondate
+            if (bricks.isEmpty()) buildBricks(bw, bh)
+            val o = ((t - 1.8f) / 1.7f).coerceIn(0f, 1f)
+            val loose = ease((t - 1.1f) / 0.7f)
+            val gap = 0.8f * d * loose
+            for (b in bricks) {
+                val u = ease((o - b.delay) / 0.5f)
+                if (u >= 0.995f) continue
+                cv.save()
+                val bx = (b.cx - 0.5f) * s
+                val by = (b.cy - 0.5f) * s
+                cv.translate(bx + b.side * u * s * 0.85f, by + b.dy * u * s)
+                cv.rotate(b.side * b.rot * u)
+                val hw = b.w * s / 2f
+                val hh = b.h * s / 2f
+                rf.set(-hw + gap, -hh + gap, hw - gap, hh - gap)
+                src.set(b.sx0, b.sy0, b.sx1, b.sy1)
+                p.alpha = (255 * (1f - u * u)).toInt()
+                p.colorFilter = android.graphics.PorterDuffColorFilter(Color.argb((170 * u).toInt(), 40, 20, 5), android.graphics.PorterDuff.Mode.SRC_ATOP)
+                cv.drawBitmap(bmp, src, rf, p)
+                cv.restore()
+            }
+            p.alpha = 255
             p.colorFilter = null
             // il premio esce dalla luce e ti viene incontro
             val pz = prize

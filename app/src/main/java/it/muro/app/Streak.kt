@@ -19,6 +19,11 @@ object Streak {
             return
         }
         if (Game.useShield(c)) return
+        val shown = current(c)
+        if (shown > 0) {
+            Store.setL(c, "st_lost_n", shown.toLong())
+            Store.setL(c, "st_lost_day", today())
+        }
         Store.setL(c, "st_dirty", today())
         Store.setL(c, "st_cel", 0L)
     }
@@ -82,6 +87,28 @@ object Streak {
         return Store.l(c, "st_n").toInt() + 1
     }
 
+    /** Serie persa che si puo' ancora recuperare (entro la fine del giorno dopo): ritorna i giorni persi, altrimenti 0. */
+    fun lostRecoverable(c: Context): Int {
+        val n = Store.l(c, "st_lost_n").toInt()
+        val day = Store.l(c, "st_lost_day", 0L)
+        if (n <= 0 || day == 0L || !Gates.armed(c)) return 0
+        return if (today() - day <= 1L) n else 0
+    }
+
+    /** Rimette in piedi la serie persa. Da chiamare solo dopo la ricompensa (o in prova, senza pubblicita'). */
+    fun recover(c: Context) {
+        val n = Store.l(c, "st_lost_n").toInt()
+        val day = Store.l(c, "st_lost_day", 0L)
+        if (n <= 0 || day == 0L) return
+        if (Store.l(c, "st_dirty", -1L) == day) Store.setL(c, "st_dirty", -1L)
+        if (day < today()) {
+            Store.setL(c, "st_n", Store.l(c, "st_n") + n)
+            addHist(c, day)
+        }
+        Store.setL(c, "st_lost_n", 0L)
+        Store.setL(c, "st_cel", Math.min(Store.l(c, "st_cel"), (n - 1).toLong()))
+    }
+
     val steps = intArrayOf(3, 7, 14, 21, 30, 45, 60, 80, 100, 125, 150, 180, 210, 250, 300, 365)
 
     /** Traguardo raggiunto e non ancora festeggiato (0 se nessuno). */
@@ -118,5 +145,5 @@ object Streak {
     fun best(c: Context): Int = Math.max(Store.l(c, "st_best").toInt(), current(c))
 
     fun label(n: Int): String =
-        if (n == 1) L.t("1 giorno senza scroll") else L.f("%d giorni senza scroll", n)
+        if (n == 1) L.t("1 giorno") else L.f("%d giorni", n)
 }

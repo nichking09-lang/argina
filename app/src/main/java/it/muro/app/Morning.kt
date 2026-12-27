@@ -20,7 +20,7 @@ object Messages {
 
     private fun fill(s: String, c: Context, n: Int): String {
         val m = Stats.minutesToday(c)
-        return s.replace("{why}", reason(c)).replace("{n1}", (n + 1).toString()).replace("{n}", n.toString())
+        return s.replace("{n} giorni", if (n == 1) "1 giorno" else "{n} giorni").replace("{why}", reason(c)).replace("{n1}", (n + 1).toString()).replace("{n}", n.toString())
             .replace("{left}", Math.max(1, 5 - n).toString()).replace("{c}", Stats.today(c).toString())
             .replace("{min}", m.toString()).replace("{t}", Stats.total(c).toString())
     }
@@ -144,6 +144,96 @@ object Morning {
             nm.notify(1, n)
         } catch (e: Exception) {
         }
+    }
+}
+
+/** Notifiche di incoraggiamento: due al giorno (mattina e sera), con la serie in pericolo o persa. */
+object Nudge {
+    private const val CH = "muro_nudge"
+
+    fun enabled(c: Context): Boolean = !Store.b(c, "nudge_off")
+
+    private fun slot(c: Context, code: Int, h: Int, m: Int, slotId: Int) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val t = Calendar.getInstance()
+        t.set(Calendar.HOUR_OF_DAY, h)
+        t.set(Calendar.MINUTE, m)
+        t.set(Calendar.SECOND, 0)
+        t.set(Calendar.MILLISECOND, 0)
+        if (t.timeInMillis <= System.currentTimeMillis() + 1000L) t.add(Calendar.DAY_OF_YEAR, 1)
+        val i = Intent(c, NudgeReceiver::class.java)
+        i.putExtra("slot", slotId)
+        val fire = PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        try {
+            if (enabled(c)) am.setAndAllowWhileIdle(AlarmManager.RTC, t.timeInMillis, fire) else am.cancel(fire)
+        } catch (e: Exception) {
+        }
+    }
+
+    fun schedule(c: Context) {
+        slot(c, 21, 10, 30, 0)
+        slot(c, 22, 20, 0, 1)
+    }
+
+    private fun pick(c: Context, a: Array<String>, salt: Int): String {
+        val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        return a[Math.floorMod(d * 7 + salt, a.size)]
+    }
+
+    /** Titolo e testo, oppure null se oggi non serve disturbare. */
+    fun build(c: Context, slotId: Int): Array<String>? {
+        if (!Gates.armed(c)) return null
+        val lost = Streak.lostRecoverable(c)
+        if (lost > 0) {
+            return arrayOf(L.t("La tua serie si è fermata"), L.f("Hai perso %d giorni di serie. Puoi recuperarli entro domani sera: apri Argina.", lost))
+        }
+        val n = Streak.current(c)
+        if (slotId == 1 && n >= 1) {
+            val risk = arrayOf(
+                L.f("La tua serie di %d giorni è in gioco stasera. Non scrollare fino a mezzanotte.", n),
+                L.t("Ancora poche ore e anche oggi è tuo. Resisti."),
+                L.f("%d giorni di fila. Non buttarli per un video.", n)
+            )
+            return arrayOf(L.t("Argi ci conta"), pick(c, risk, 1))
+        }
+        val mot = arrayOf(
+            L.t("Ogni minuto senza feed è un minuto tuo."),
+            L.t("Oggi puoi fare qualcosa di meglio che scrollare. Cosa?"),
+            L.t("Il tuo cervello ti ringrazia. Continua così."),
+            L.t("Una giornata alla volta: oggi tocca a te."),
+            L.t("Quando ti viene voglia di aprire un feed, respira. Passa.")
+        )
+        return arrayOf(if (n >= 1) L.f("Giorno %d con Argina", n) else L.t("Argina"), pick(c, mot, slotId))
+    }
+
+    fun show(c: Context, slotId: Int) {
+        val msg = build(c, slotId) ?: return
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(CH, L.t("Incoraggiamenti"), NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val open = PendingIntent.getActivity(c, 4, Intent(c, PanelActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(c, CH)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(msg[0])
+            .setContentText(msg[1])
+            .setStyle(Notification.BigTextStyle().bigText(msg[1]))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            nm.notify(2, n)
+        } catch (e: Exception) {
+        }
+    }
+}
+
+class NudgeReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent?) {
+        L.init(c)
+        if (!Nudge.enabled(c)) return
+        Nudge.show(c, i?.getIntExtra("slot", 0) ?: 0)
+        Nudge.schedule(c)
     }
 }
 

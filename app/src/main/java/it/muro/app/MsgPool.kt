@@ -68,7 +68,7 @@ object MsgPool {
             "Argi ti ricorda: «{why}»."
         ),
         streak = listOf(
-            "{n} giorni senza scroll. Non spezzare la serie!",
+            "{n} giorni di fila. Non spezzare la serie!",
             "Serie di {n}: ogni giorno pesa di più.",
             "Giorno {n}. Continua così, campione.",
             "{n} giorni di fila: il tuo cervello ti ringrazia.",
@@ -93,7 +93,7 @@ object MsgPool {
             "Serie di fuoco: {n} giorni. Non fermarti ora.",
             "Argi è in fiamme di orgoglio: {n} giorni!",
             "Con {n} giorni sei ufficialmente inarrestabile.",
-            "Fuoco puro. {n} giorni senza scroll.",
+            "Fuoco puro. {n} giorni di fila.",
             "Una serie così si racconta. Condividila!",
             "{n} giorni: tra poco non ti ricorderai nemmeno degli Shorts.",
             "Brucia più la tua serie di qualsiasi tendenza.",

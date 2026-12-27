@@ -148,6 +148,7 @@ open class MainActivity : Activity() {
         super.onResume()
         ClockGuard.check(this)
         Morning.schedule(this)
+        Nudge.schedule(this)
         tvMuro.text = if (Gates.armed(this)) L.t("Argina  ●") else L.t("Argina · configura")
         buildFavs()
         if (drawerOpen) applyFilter(search.text.toString())
