@@ -2,6 +2,10 @@ package it.muro.app
 
 object TrEn {
     val m: Map<String, String> = mapOf(
+        "Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono." to "With usage access, Argina reads from your phone how much you used feeds and videos before and how much you use them now. Time saved and the brain become accurate. Everything stays on your phone.",
+        "Misura il tempo vero" to "Measure real time",
+        "Non riesco ad aprire le impostazioni." to "I can't open the settings.",
+        "tempo risparmiato oggi" to "time saved today",
         "%d giorni di fila. Non buttarli per un video." to "%d days in a row. Don't throw them away for a video.",
         "1 giorno senza feed" to "1 day without feeds",
         "Accorciare, spegnere o togliere giorni richiede 5 minuti di attesa. Aggiungere protezione vale subito." to "Shortening, turning off or removing days takes a 5-minute wait. Adding protection applies right away.",

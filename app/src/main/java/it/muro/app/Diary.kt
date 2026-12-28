@@ -181,39 +181,37 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
         p.shader = RadialGradient(gx, gy, w * 0.95f * pulse, intArrayOf(if (fire) Color.argb(235, 255, 214, 90) else Color.argb(200, 170, 225, 255), if (fire) Color.argb(150, 255, 110, 20) else Color.argb(110, 60, 150, 255), Color.argb(0, 255, 90, 0)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, h, p)
         p.shader = null
-        // fiamma vera, scelta in base alla serie (ferma, non pulsa)
-        val fname = when {
-            n <= 0 -> "flame_out_01"
-            n < 3 -> "flame_01"
-            n < 7 -> "flame_02"
-            n < 14 -> "flame_03"
-            n < 30 -> "flame_04"
-            n < 60 -> "flame_05"
-            n < 100 -> "flame_06"
-            n < 200 -> "flame_gold_01"
-            else -> "flame_blue_01"
-        }
+        // la fiamma dell'app (illustrata, ferma): piu' grande man mano che la serie cresce
         val fk = when {
-            n <= 0 -> 0.55f
-            n < 3 -> 0.30f
-            n < 7 -> 0.45f
-            n < 14 -> 0.60f
-            n < 30 -> 0.78f
-            n < 60 -> 0.88f
-            else -> 0.97f
+            n <= 0 -> 0.50f
+            n < 3 -> 0.42f
+            n < 7 -> 0.55f
+            n < 14 -> 0.68f
+            n < 30 -> 0.80f
+            n < 60 -> 0.90f
+            else -> 0.98f
         }
-        val fl = ArtPack.get(context, fname)
+        val fl = ArtCache.get(context, R.drawable.ai_flame)
         if (fl != null) {
             val fh = h * fk
-            var fw = fh * fl.width / fl.height
-            var fh2 = fh
-            if (fw > w * 0.98f) {
-                fw = w * 0.98f
-                fh2 = fw * fl.height / fl.width
-            }
+            val fw = fh * fl.width / fl.height
             val enterF = ease3(t / 1.0f)
-            p.alpha = (255 * enterF).toInt()
-            cv.drawBitmap(fl, null, RectF(gx - fw / 2f, h * 0.97f - fh2 + (1f - enterF) * 30 * d, gx + fw / 2f, h * 0.97f + (1f - enterF) * 30 * d), p)
+            if (n <= 0) {
+                val cm = android.graphics.ColorMatrix()
+                cm.setSaturation(0f)
+                p.colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+                p.alpha = (170 * enterF).toInt()
+            } else if (n >= 200) {
+                p.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+                p.alpha = (255 * enterF).toInt()
+            } else if (n >= 100) {
+                p.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(1f, 0.55f, 0f, 0f, 0f, 0f, 1f, 0.2f, 0f, 20f, 0f, 0f, 0.5f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+                p.alpha = (255 * enterF).toInt()
+            } else {
+                p.alpha = (255 * enterF).toInt()
+            }
+            cv.drawBitmap(fl, null, RectF(gx - fw / 2f, h * 0.97f - fh + (1f - enterF) * 30 * d, gx + fw / 2f, h * 0.97f + (1f - enterF) * 30 * d), p)
+            p.colorFilter = null
             p.alpha = 255
         }
         // Argi
@@ -330,11 +328,31 @@ class NotebookActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         L.init(this)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.parseColor("#FFF3D4")))
         window.statusBarColor = Color.parseColor("#FFF6DC")
         window.navigationBarColor = Color.parseColor("#FFF6DC")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val root = FrameLayout(this)
-        root.background = object : android.graphics.drawable.Drawable() {
+        root.setBackgroundColor(Color.parseColor("#FFF3D4"))
+        holder = SwipeFrame(this) { dir -> turn(dir) }
+        root.addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val back = TextView(this)
+        back.text = "‹"
+        back.textSize = 34f
+        back.setTextColor(ink)
+        back.typeface = hand
+        back.setPadding(dp(14), dp(2), dp(14), dp(6))
+        back.setOnClickListener { finish() }
+        root.addView(back, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+        root.fitsSystemWindows = true
+        setContentView(root)
+        val v = makePage(sel)
+        holder.addView(v)
+        cur = v
+    }
+
+    private fun paper(): android.graphics.drawable.Drawable {
+        return object : android.graphics.drawable.Drawable() {
             val q = Paint(Paint.ANTI_ALIAS_FLAG)
             override fun draw(cv: Canvas) {
                 val w = bounds.width().toFloat()
@@ -356,21 +374,6 @@ class NotebookActivity : Activity() {
             @Suppress("DEPRECATION")
             override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
         }
-        holder = SwipeFrame(this) { dir -> turn(dir) }
-        root.addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val back = TextView(this)
-        back.text = "‹"
-        back.textSize = 34f
-        back.setTextColor(ink)
-        back.typeface = hand
-        back.setPadding(dp(14), dp(2), dp(14), dp(6))
-        back.setOnClickListener { finish() }
-        root.addView(back, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
-        root.fitsSystemWindows = true
-        setContentView(root)
-        val v = makePage(sel)
-        holder.addView(v)
-        cur = v
     }
 
     override fun onPause() {
@@ -420,6 +423,7 @@ class NotebookActivity : Activity() {
     private fun makePage(day: Long): View {
         val sv = ScrollView(this)
         sv.isVerticalScrollBarEnabled = false
+        sv.background = paper()
         val page = LinearLayout(this)
         page.orientation = LinearLayout.VERTICAL
         page.setPadding(dp(58), dp(54), dp(18), dp(40))
@@ -687,19 +691,82 @@ object Brain {
         for (i in parts.indices) s += p(days, i)
         return s / parts.size
     }
+
+    /**
+     * Recupero stimato per zona, con i dati veri: quanto hai ridotto ogni giorno rispetto a prima, i giorni "sbagliati",
+     * gli scudi che hai dovuto usare, l'uso del telefono di notte. Ogni giorno vale in proporzione a quanto sei andato bene.
+     */
+    fun model(c: Context): FloatArray {
+        val base = Math.max(1, Stats.baseline(c))
+        val hist = Stats.hist(c).takeLast(200)
+        var eff = 0f
+        var cleanN = 0
+        for (h in hist) {
+            val f = (h.second.toFloat() / base).coerceIn(0f, 1f)
+            eff += f
+            if (f >= 0.6f) cleanN++
+        }
+        // giorni di serie precedenti allo storico
+        eff += Math.max(0, Streak.current(c) - cleanN).toFloat()
+        val last30 = hist.takeLast(30)
+        val clean30 = if (last30.isEmpty()) 1f else last30.count { it.second >= 0.6f * base }.toFloat() / last30.size
+        val last14 = hist.takeLast(14)
+        val red14 = if (last14.isEmpty()) 1f else (last14.sumOf { it.second } .toFloat() / (last14.size * base)).coerceIn(0f, 1f)
+        val today = java.time.LocalDate.now().toEpochDay()
+        val shields = Store.s(c, "sh_days").split(";").count { (it.toLongOrNull() ?: 0L) >= today - 30 }
+        eff = Math.max(0f, eff - 0.7f * shields)
+        if (Store.l(c, "st_dirty", -1L) == today) eff = Math.max(0f, eff - 1f)
+        val night = Usage.nightMinutes(c)
+        val nightF = if (night < 0) 1f else (1f - (night / 90f)).coerceIn(0.4f, 1f)
+        val mod = floatArrayOf(
+            0.5f + 0.5f * nightF,
+            0.7f + 0.3f * clean30,
+            0.8f + 0.2f * red14,
+            0.75f + 0.25f * red14,
+            0.8f + 0.2f * clean30,
+            1f - 0.06f * Math.min(5, shields)
+        )
+        val st = start(c)
+        val out = FloatArray(6)
+        for (i in 0 until 6) out[i] = Math.max(st * 0.9f, st + ((eff / parts[i][1].toFloat()) * mod[i]) * (1f - st)).coerceIn(0f, 1f)
+        return out
+    }
+
+    fun overall(c: Context): Float = model(c).average().toFloat()
+
+    /** Da dove parti: chi usava poco i feed ha gia' un buon cervello (0 = usavi tantissimo, 1 = quasi niente). */
+    fun start(c: Context): Float = (1f - Stats.baseline(c) / 120f).coerceIn(0f, 0.8f)
 }
 
 /** Disegna il cervello vero (immagini ritagliate tutte con lo stesso riquadro, quindi allineate). */
 object BrainImg {
     /** alphas: quanto e' acceso ciascuno dei 6 settori (0..1). */
-    fun draw(cv: Canvas, c: Context, pt: Paint, box: RectF, alphas: FloatArray, base: Float = 1f) {
+    /** Il cervello "di prima": un colore spento e poco sano (grigio-oliva). */
+    private val ugly: android.graphics.ColorFilter by lazy {
+        val m = android.graphics.ColorMatrix()
+        m.setSaturation(0.3f)
+        m.postConcat(android.graphics.ColorMatrix(floatArrayOf(0.86f, 0f, 0f, 0f, -6f, 0f, 0.78f, 0f, 0f, -6f, 0f, 0f, 0.58f, 0f, -8f, 0f, 0f, 0f, 1f, 0f)))
+        android.graphics.ColorMatrixColorFilter(m)
+    }
+
+    /** healthy: quanto il cervello torna rosa e sano (0..1), con il suo colore naturale sopra quello spento. */
+    fun draw(cv: Canvas, c: Context, pt: Paint, box: RectF, alphas: FloatArray, healthy: Float = 0f, base: Float = 1f) {
         val off = ArtPack.get(c, "brain_off") ?: return
         val sc = Math.min(box.width() / off.width, box.height() / off.height)
         val w = off.width * sc
         val h = off.height * sc
         val dst = RectF(box.centerX() - w / 2f, box.centerY() - h / 2f, box.centerX() + w / 2f, box.centerY() + h / 2f)
         pt.alpha = (255 * base).toInt()
+        pt.colorFilter = ugly
         cv.drawBitmap(off, null, dst, pt)
+        pt.colorFilter = null
+        if (healthy > 0.01f) {
+            val on = ArtPack.get(c, "brain_on")
+            if (on != null) {
+                pt.alpha = (255 * healthy).toInt().coerceIn(0, 255)
+                cv.drawBitmap(on, null, dst, pt)
+            }
+        }
         for (i in 0 until 6) {
             val a = alphas[i]
             if (a <= 0.01f) continue
@@ -721,6 +788,7 @@ object BrainImg {
 
 /** Il cervello della pagina dedicata: le zone si accendono in base ai giorni; toccando una descrizione si illumina la sua. */
 class BrainView(private val ctx: Context, private val days: Int) : View(ctx) {
+    private val md = Brain.model(ctx)
     private val d = ctx.resources.displayMetrics.density
     private val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val t0 = SystemClock.uptimeMillis()
@@ -749,10 +817,10 @@ class BrainView(private val ctx: Context, private val days: Int) : View(ctx) {
         pt.shader = null
         val al = FloatArray(6)
         for (i in 0 until 6) {
-            val p = Brain.p(days, i) * k
+            val p = md[i] * k
             al[i] = if (sel < 0) p else if (i == sel) p + (1f - p) * sk else p * (1f - 0.7f * sk)
         }
-        BrainImg.draw(cv, ctx, pt, RectF(8 * d, 24 * d, w - 8 * d, h - 8 * d), al)
+        BrainImg.draw(cv, ctx, pt, RectF(8 * d, 24 * d, w - 8 * d, h - 8 * d), al, md.average().toFloat() * 0.8f * k)
         if (sel >= 0) {
             pt.typeface = fb
             pt.textAlign = Paint.Align.CENTER
@@ -767,6 +835,7 @@ class BrainView(private val ctx: Context, private val days: Int) : View(ctx) {
 
 /** Scheda della Home: lo stesso cervello, meta' grigia (prima) e meta' a colori (adesso). */
 class BrainHero(private val ctx: Context, private val days: Int) : View(ctx) {
+    private val md = Brain.model(ctx)
     private val d = ctx.resources.displayMetrics.density
     private val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val t0 = SystemClock.uptimeMillis()
@@ -796,14 +865,14 @@ class BrainHero(private val ctx: Context, private val days: Int) : View(ctx) {
         val box = RectF(10 * d, 46 * d, w - 10 * d, h - 40 * d)
         val none = FloatArray(6)
         val al = FloatArray(6)
-        for (i in 0 until 6) al[i] = Brain.p(days, i) * k
+        for (i in 0 until 6) al[i] = md[i] * 0.55f * k
         cv.save()
         cv.clipRect(0f, 0f, half, h)
-        BrainImg.draw(cv, ctx, pt, box, none)
+        BrainImg.draw(cv, ctx, pt, box, none, Brain.start(ctx))
         cv.restore()
         cv.save()
         cv.clipRect(half, 0f, w, h)
-        BrainImg.draw(cv, ctx, pt, box, al)
+        BrainImg.draw(cv, ctx, pt, box, al, md.average().toFloat() * 0.95f * k)
         cv.restore()
         pt.shader = LinearGradient(0f, 20 * d, 0f, h - 20 * d, Color.argb(0, 255, 255, 255), Color.argb(170, 255, 255, 255), Shader.TileMode.CLAMP)
         cv.drawRect(half - 1 * d, 20 * d, half + 1 * d, h - 20 * d, pt)
@@ -819,7 +888,7 @@ class BrainHero(private val ctx: Context, private val days: Int) : View(ctx) {
         pt.textSize = 28 * d
         pt.color = Color.WHITE
         pt.setShadowLayer(12 * d, 0f, 0f, Color.argb(160, 255, 200, 90))
-        cv.drawText((Brain.overall(days) * 100).toInt().toString() + "%", half + half / 2f, h - 14 * d, pt)
+        cv.drawText((md.average() * 100).toInt().toString() + "%", half + half / 2f, h - 14 * d, pt)
         pt.clearShadowLayer()
         pt.typeface = fm
         pt.textSize = 13 * d
@@ -866,7 +935,8 @@ class BrainActivity : Activity() {
         col.addView(tv(if (days == 1) L.t("1 giorno senza feed") else L.f("%d giorni senza feed", days), 15f, Color.parseColor("#C9C2FF"), false), lp(4))
         val bv = BrainView(this, days)
         col.addView(bv, lp(8))
-        val pct = (Brain.overall(days) * 100).toInt()
+        val md = Brain.model(this)
+        val pct = (md.average() * 100).toInt()
         val big = tv(pct.toString() + "%", 54f, Color.parseColor("#FFE27A"), true)
         big.gravity = Gravity.CENTER
         col.addView(big, lp(0))
@@ -891,7 +961,7 @@ class BrainActivity : Activity() {
             top.addView(ic, LinearLayout.LayoutParams(dp(34), dp(34)).also { it.rightMargin = dp(10) })
             val nm = tv(L.t(Brain.parts[i][0]), 16f, c, true)
             top.addView(nm, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val pr = Brain.p(days, i)
+            val pr = md[i]
             top.addView(tv((pr * 100).toInt().toString() + "%", 16f, Color.WHITE, true))
             r.addView(top)
             val bar = BarView(this)

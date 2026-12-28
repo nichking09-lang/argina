@@ -257,8 +257,8 @@ object Widgets {
         // testo: solo il tempo risparmiato
         val white = Color.WHITE
         val soft = Color.argb(225, 255, 255, 255)
-        val big = Stats.hours(Stats.minutesTotal(ctx))
-        val cap = L.t("tempo risparmiato")
+        val big = Stats.hours(Stats.minutesToday(ctx))
+        val cap = L.t("tempo risparmiato oggi")
         val x0 = w * (if (wide) 0.06f else 0.08f)
         val mw = w * (if (wide) 0.5f else 0.84f)
         fit(ctx, cv, big, x0, h * 0.86f, mw, h * (if (wide) 0.26f else 0.17f), white, false, true)

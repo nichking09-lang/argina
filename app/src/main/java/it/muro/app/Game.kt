@@ -158,6 +158,9 @@ object Game {
         val n = shields(c)
         if (n <= 0) return false
         Store.setI(c, "g_shields", n - 1)
+        val h = Store.s(c, "sh_days")
+        val t = java.time.LocalDate.now().toEpochDay().toString()
+        Store.setS(c, "sh_days", (if (h.isEmpty()) t else "$h;$t").split(";").takeLast(60).joinToString(";"))
         return true
     }
 }

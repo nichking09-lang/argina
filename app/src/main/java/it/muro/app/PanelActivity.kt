@@ -759,6 +759,19 @@ class PanelActivity : Activity() {
         sh.layoutParams = lp(12)
         dyn.addView(sh)
 
+        if (!Usage.granted(this)) {
+            val uc = card(L.t("Misura il tempo vero"), L.t("Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono."), null)
+            uc.addView(btn(L.t("Attiva"), primary = true) {
+                try {
+                    startActivity(Usage.settingsIntent())
+                } catch (e: Exception) {
+                    toast(L.t("Non riesco ad aprire le impostazioni."))
+                }
+            })
+        } else {
+            Usage.measureBaseline(this)
+        }
+
         val lostN = Streak.lostRecoverable(this)
         if (lostN > 0) {
             val rc = card(L.f("Hai perso %d giorni di serie", lostN), L.t("Puoi rimetterli al loro posto, ma solo per oggi e domani."), null)

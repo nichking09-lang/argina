@@ -117,6 +117,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     private val pos = FloatArray(2)
     private val tan = FloatArray(2)
     private var running = false
+    private var introT0 = 0L
     private val gray: ColorMatrixColorFilter
     private val names = arrayOf(L.t("Prato"), L.t("Bosco"), L.t("Montagna"), L.t("Deserto"), L.t("Ghiacciaio"), L.t("Vulcano"), L.t("Cielo"), L.t("Cosmo"))
     private val ground = intArrayOf(
@@ -212,7 +213,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     }
 
     private class Band(val top: Float, val bottom: Float, val ground: Paint, val road: Paint, val edge: Paint)
-    private val bands = ArrayList<Band>()
+    private val tbands = ArrayList<Band>()
     private val gTex = arrayOf("tex_grass", "tex_forest", "tex_rock", "tex_sand", "tex_snow", "tex_ash", "tex_clouds", "tex_space")
     private val pTex = arrayOf("path_dirt", "path_dirt", "path_stone", "path_sand", "path_snow", "path_lava", "path_cloud", "path_space")
     private val eCol = intArrayOf(
@@ -232,7 +233,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
 
     /** Terreno e strada con le texture illustrate, una fascia per ogni ambiente, con sfumatura tra una e l'altra. */
     private fun buildBands(W: Float, H: Float) {
-        bands.clear()
+        tbands.clear()
         val fade = 120f * d
         var s0 = 0
         for (i in 1..m) {
@@ -263,7 +264,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
                     ep.strokeJoin = Paint.Join.ROUND
                     ep.strokeWidth = 39f * d
                     ep.color = eCol[b]
-                    bands.add(Band(top, bottom, gp, rp, ep))
+                    tbands.add(Band(top, bottom, gp, rp, ep))
                 }
                 s0 = i
             }
@@ -807,6 +808,7 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         running = true
+        introT0 = SystemClock.uptimeMillis()
         postInvalidateOnAnimation()
     }
 
@@ -823,12 +825,18 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         cv.getClipBounds(clipR)
         val vt = clipR.top - 140f * d
         val vb = clipR.bottom + 140f * d
+        // ingresso nel prato: la mappa arriva da un po' piu' vicino, da una nebbiolina chiara, e Argi entra camminando
+        val intro = ((now - introT0) / 2400f).coerceIn(0f, 1f)
+        val ie = intro * intro * (3f - 2f * intro)
+        val zoom = 1.22f - 0.22f * ie
+        cv.save()
+        cv.scale(zoom, zoom, W / 2f, markerY)
         cv.drawRect(0f, 0f, W, H, gp)
-        val tex = bands.isNotEmpty()
+        val tex = tbands.isNotEmpty()
         if (tex) {
             // dall'alto verso il basso: ogni fascia sfuma in alto sopra quella che sta sopra di lei
-            for (k in bands.indices.reversed()) {
-                val bd = bands[k]
+            for (k in tbands.indices.reversed()) {
+                val bd = tbands[k]
                 val bot = bd.bottom + 120f * d
                 if (bot < vt || bd.top > vb) continue
                 cv.drawRect(0f, Math.max(bd.top, vt), W, Math.min(bot, vb), bd.ground)
@@ -879,8 +887,8 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         cv.translate(0f, 5f * d)
         cv.drawPath(path, p)
         cv.restore()
-        if (bands.isNotEmpty()) {
-            for (bd in bands) {
+        if (tbands.isNotEmpty()) {
+            for (bd in tbands) {
                 if (bd.bottom < vt || bd.top > vb) continue
                 cv.save()
                 cv.clipRect(0f, bd.top, W, bd.bottom)
@@ -908,21 +916,6 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         p.color = Color.argb(160, 255, 255, 255)
         cv.drawPath(done, p)
         p.style = Paint.Style.FILL
-
-        // nomi delle zone
-        var start = 0
-        for (i in 1..m) {
-            if (i == m || biome(i) != biome(start)) {
-                val b = biome(start)
-                val yy = if (start == 0) H - 56f * d else py[start] + stepPx / 2f - 14f * d
-                if (yy > vt && yy < vb) {
-                    val t2 = if (start == 0) "" else L.f("dal giorno %d", nodes[start])
-                    val x = if (start % 2 == 0) W * 0.24f else W * 0.76f
-                    pill(cv, names[b], t2, x, yy, goldLip)
-                }
-                start = i
-            }
-        }
 
         // tappe
         var nextI = -1
@@ -1002,20 +995,32 @@ class MapView(private val ctx: Context, private val n: Int, private val onNode: 
         if (st != null) {
             val a = 104f * d
             val ax = markerX - 62f * d
-            val ay = markerY
+            val walk = (intro / 0.85f).coerceIn(0f, 1f)
+            val we = walk * walk * (3f - 2f * walk)
+            val ay = markerY + (1f - we) * 190f * d
             if (ay > vt && ay < vb) {
                 shadow(cv, ax, ay + 2f * d, a * 0.32f, a * 0.07f, 80)
                 val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                 rf.set(ax - a / 2f, ay - a * 0.92f, ax + a / 2f, ay + a * 0.08f)
+                ip.alpha = (255 * Math.min(1f, walk * 2f)).toInt()
+                val hop = Math.abs(Math.sin(walk * 22.0)).toFloat() * 9f * d * (1f - we)
+                rf.offset(0f, -hop)
                 cv.drawBitmap(st, null, rf, ip)
-                pill(cv, L.t("Sei qui"), "", ax, ay - a * 1.18f, goldLip)
+                if (walk >= 1f) pill(cv, L.t("Sei qui"), "", ax, ay - a * 1.18f, goldLip)
             }
         }
         val dtL = if (lastDraw == 0L) 0.016f else Math.min(0.05f, (now - lastDraw) / 1000f)
         lastDraw = now
         drawLeaves(cv, dtL, vt, vb)
+        cv.restore()
         val vg = vig
         if (vg != null) cv.drawRect(0f, vt, W, vb, vg)
+        if (intro < 1f) {
+            p.style = Paint.Style.FILL
+            p.shader = null
+            p.color = Color.argb((235 * (1f - Math.min(1f, intro * 1.6f))).toInt().coerceIn(0, 255), 232, 247, 214)
+            cv.drawRect(0f, vt, W, vb, p)
+        }
         if (running) postInvalidateOnAnimation()
     }
 

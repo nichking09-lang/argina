@@ -173,41 +173,15 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
         return c * c * (3f - 2f * c)
     }
 
-    private class Brick(val sx0: Int, val sy0: Int, val sx1: Int, val sy1: Int, val cx: Float, val cy: Float, val w: Float, val h: Float, val side: Float, val delay: Float, val rot: Float, val dy: Float)
-
-    private val bricks = ArrayList<Brick>()
-
-    /** Taglia il logo in file di mattoncini sfalsati, come un vero muro. */
-    private fun buildBricks(bw: Int, bh: Int) {
-        val rnd = java.util.Random(7)
-        val rows = 12
-        val cols = 7
-        val tw = 1f / cols
-        val th = 1f / rows
-        for (r in 0 until rows) {
-            val off = if (r % 2 == 1) tw / 2f else 0f
-            val xs = ArrayList<Float>()
-            xs.add(0f)
-            var x = off
-            if (off == 0f) x = tw
-            while (x < 0.999f) {
-                xs.add(x)
-                x += tw
-            }
-            xs.add(1f)
-            for (i in 0 until xs.size - 1) {
-                val x0 = xs[i]
-                val x1 = xs[i + 1]
-                if (x1 - x0 < 0.02f) continue
-                val cxn = (x0 + x1) / 2f
-                val cyn = r * th + th / 2f
-                val rel = (cxn - 0.5f) * 2f
-                val side = if (rel < 0f) -1f else 1f
-                val delay = (1f - Math.abs(rel)) * 0.38f + rnd.nextFloat() * 0.12f
-                bricks.add(Brick((x0 * bw).toInt(), (r * th * bh).toInt(), (x1 * bw).toInt(), ((r + 1) * th * bh).toInt(), cxn, cyn, x1 - x0, th, side, delay, 6f + rnd.nextFloat() * 22f, (rnd.nextFloat() - 0.3f) * 0.12f))
-            }
-        }
-    }
+    /** I 10 mattoni bianchi del logo (coordinate sul logo 432x432): x0, y0, x1, y1. */
+    private val wall = arrayOf(
+        floatArrayOf(81f, 111f, 208f, 152f), floatArrayOf(223f, 111f, 350f, 152f),
+        floatArrayOf(81f, 167f, 144f, 208f), floatArrayOf(159f, 167f, 272f, 208f), floatArrayOf(287f, 167f, 350f, 208f),
+        floatArrayOf(81f, 223f, 208f, 265f), floatArrayOf(223f, 223f, 350f, 265f),
+        floatArrayOf(81f, 280f, 144f, 321f), floatArrayOf(159f, 280f, 272f, 321f), floatArrayOf(287f, 280f, 350f, 321f)
+    )
+    private val wallRow = intArrayOf(0, 0, 1, 1, 1, 2, 2, 3, 3, 3)
+    private val tileP = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun back(x: Float): Float {
         val c = x.coerceIn(0f, 1f) - 1f
@@ -281,37 +255,52 @@ class ChestView(ctx: Context, prizeRes: Int, private val l1: String, private val
             p.shader = RadialGradient(0f, 0f, s * 0.62f, intArrayOf(Color.rgb(255, 250, 210), Color.rgb(255, 205, 70), Color.rgb(170, 80, 10)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
             cv.drawRoundRect(rf, rad, rad, p)
             p.shader = null
-            // fessura di luce che si allarga al centro
-            if (t > 1.0f) {
-                val g = ease((t - 1.0f) / 0.9f)
-                p.color = Color.argb((255 * g).toInt(), 255, 244, 190)
-                val half = s * (0.004f + 0.03f * g)
-                cv.drawRect(-half, -s * 0.46f, half, s * 0.46f, p)
+            // la piastra blu del logo svanisce mentre i mattoni bianchi si aprono
+            val u0 = s / 432f
+            val tileA = 1f - ease((t - 2.05f) / 0.8f)
+            if (tileA > 0.01f) {
+                tileP.shader = LinearGradient(-s / 2f, -s / 2f, s / 2f, s / 2f, Color.parseColor("#5BC8F5"), Color.parseColor("#1F4BA8"), Shader.TileMode.CLAMP)
+                tileP.alpha = (255 * tileA).toInt()
+                rf.set(-s / 2f, -s / 2f, s / 2f, s / 2f)
+                cv.drawRoundRect(rf, rad, rad, tileP)
+                tileP.shader = null
             }
-            // il muro e' fatto di tanti mattoncini: si allentano, poi scivolano via verso l'esterno, a ondate
-            if (bricks.isEmpty()) buildBricks(bw, bh)
-            val o = ((t - 1.8f) / 1.7f).coerceIn(0f, 1f)
+            // i mattoni bianchi: prima si allentano, poi scorrono verso l'esterno, riga dopo riga
             val loose = ease((t - 1.1f) / 0.7f)
-            val gap = 0.8f * d * loose
-            for (b in bricks) {
-                val u = ease((o - b.delay) / 0.5f)
+            for (i in wall.indices) {
+                val b = wall[i]
+                val row = wallRow[i]
+                val cxb = ((b[0] + b[2]) / 2f - 216f) * u0
+                val cyb = ((b[1] + b[3]) / 2f - 216f) * u0
+                val midBrick = (i == 3 || i == 8)
+                val side = if (midBrick) 0f else if (cxb < 0f) -1f else 1f
+                val delay = 0.07f * row + (if (i % 2 == 0) 0f else 0.04f)
+                val u = ease(((t - 1.9f) / 1.3f - delay) / 0.55f)
                 if (u >= 0.995f) continue
                 cv.save()
-                val bx = (b.cx - 0.5f) * s
-                val by = (b.cy - 0.5f) * s
-                cv.translate(bx + b.side * u * s * 0.85f, by + b.dy * u * s)
-                cv.rotate(b.side * b.rot * u)
-                val hw = b.w * s / 2f
-                val hh = b.h * s / 2f
-                rf.set(-hw + gap, -hh + gap, hw - gap, hh - gap)
-                src.set(b.sx0, b.sy0, b.sx1, b.sy1)
-                p.alpha = (255 * (1f - u * u)).toInt()
-                p.colorFilter = android.graphics.PorterDuffColorFilter(Color.argb((170 * u).toInt(), 40, 20, 5), android.graphics.PorterDuff.Mode.SRC_ATOP)
-                cv.drawBitmap(bmp, src, rf, p)
+                var tx = cxb + side * u * s * 1.05f
+                var ty = cyb
+                if (midBrick) ty += (if (i == 3) -1f else 1f) * u * s * 0.9f
+                if (u == 0f) {
+                    tx += Math.sin((t * 40f + i * 2f).toDouble()).toFloat() * loose * 1.2f * d
+                }
+                cv.translate(tx, ty)
+                cv.rotate((if (side == 0f) (if (i == 3) -6f else 6f) else side * 9f) * u)
+                val hw = (b[2] - b[0]) * u0 / 2f
+                val hh = (b[3] - b[1]) * u0 / 2f
+                val r = 10f * u0
+                // ombra
+                tileP.color = Color.argb((70 * u).toInt(), 10, 20, 40)
+                rf.set(-hw + 2f * d, -hh + 5f * d, hw + 2f * d, hh + 5f * d)
+                cv.drawRoundRect(rf, r, r, tileP)
+                tileP.shader = LinearGradient(0f, -hh, 0f, hh, Color.WHITE, Color.rgb(222, 232, 245), Shader.TileMode.CLAMP)
+                tileP.alpha = (255 * (1f - u * u * u)).toInt()
+                rf.set(-hw, -hh, hw, hh)
+                cv.drawRoundRect(rf, r, r, tileP)
+                tileP.shader = null
                 cv.restore()
             }
-            p.alpha = 255
-            p.colorFilter = null
+            tileP.alpha = 255
             // il premio esce dalla luce e ti viene incontro
             val pz = prize
             if (pz != null && t > 2.3f) {
