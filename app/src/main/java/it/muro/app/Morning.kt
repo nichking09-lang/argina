@@ -132,7 +132,10 @@ object Morning {
             c, 3, Intent(c, PanelActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val lessPi = PendingIntent.getBroadcast(c, 23, Intent(c, NudgeReceiver::class.java).putExtra("less", true), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val less = Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_stat), L.t("Meno spesso"), lessPi).build()
         val n = Notification.Builder(c, CH)
+            .addAction(less)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(Messages.title())
             .setContentText(msg)
@@ -185,16 +188,26 @@ object Nudge {
         if (!Gates.armed(c)) return null
         val lost = Streak.lostRecoverable(c)
         if (lost > 0) {
-            return arrayOf(L.t("La tua serie si è fermata"), L.f("Hai perso %d giorni di serie. Puoi recuperarli entro domani sera: apri Argina.", lost))
+            return arrayOf(L.t("La tua serie si è fermata"), L.f("Hai perso %d giorni di serie, ma i giorni fatti restano tuoi. Puoi recuperarli entro domani sera: apri Argina.", lost))
+        }
+        if (slotId == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+            return arrayOf(L.t("La tua settimana è pronta"), L.t("Guarda quanti giorni puliti hai fatto e quanto tempo hai riconquistato."))
         }
         val n = Streak.current(c)
         if (slotId == 1 && n >= 1) {
-            val risk = arrayOf(
-                L.f("La tua serie di %d giorni è in gioco stasera. Non scrollare fino a mezzanotte.", n),
-                L.t("Ancora poche ore e anche oggi è tuo. Resisti."),
-                L.f("%d giorni di fila. Non buttarli per un video.", n)
-            )
-            return arrayOf(L.t("Argi ci conta"), pick(c, risk, 1))
+            val why = Store.s(c, "why", "").trim()
+            val risk = ArrayList<String>()
+            risk.add(L.f("La tua serie di %d giorni è in gioco stasera. Non scrollare fino a mezzanotte.", n))
+            risk.add(L.t("Ancora poche ore e anche oggi è tuo. Resisti."))
+            risk.add(L.f("%d giorni di fila. Non buttarli per un video.", n))
+            if (why.isNotEmpty()) {
+                // il tuo motivo, con le tue parole, vale piu' di qualunque frase nostra
+                risk.add(L.f("Ricordi perché hai iniziato? «%s»", if (why.length > 110) why.take(107) + "…" else why))
+                risk.add(L.f("«%s» Resisti ancora stasera.", if (why.length > 90) why.take(87) + "…" else why))
+            }
+            val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+            val idx = if (why.isNotEmpty() && d % 2 == 0) 3 + (d / 2) % 2 else Math.floorMod(d * 7 + 1, 3)
+            return arrayOf(L.t("Argi ci conta"), risk[idx])
         }
         val mot = arrayOf(
             L.t("Ogni minuto senza feed è un minuto tuo."),
@@ -207,6 +220,15 @@ object Nudge {
     }
 
     fun show(c: Context, slotId: Int) {
+        // al massimo una notifica al giorno
+        val today = LocalDate.now().toEpochDay()
+        if (Store.l(c, "nudge_last", -100L) == today) return
+        val lost = Streak.lostRecoverable(c) > 0
+        val week = slotId == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+        if (!lost && !week) {
+            if (slotId == 0) return
+            if (Store.b(c, "nudge_rare") && today - Store.l(c, "nudge_last", -100L) < 3) return
+        }
         val msg = build(c, slotId) ?: return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -223,6 +245,7 @@ object Nudge {
             .build()
         try {
             nm.notify(2, n)
+            Store.setL(c, "nudge_last", today)
         } catch (e: Exception) {
         }
     }
@@ -231,6 +254,14 @@ object Nudge {
 class NudgeReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent?) {
         L.init(c)
+        if (i?.getBooleanExtra("less", false) == true) {
+            Store.setB(c, "nudge_rare", true)
+            try {
+                (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(2)
+            } catch (e: Exception) {
+            }
+            return
+        }
         if (!Nudge.enabled(c)) return
         Nudge.show(c, i?.getIntExtra("slot", 0) ?: 0)
         Nudge.schedule(c)

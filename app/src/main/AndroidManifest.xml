@@ -69,6 +69,7 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
 
+        <activity android:name=".WeekActivity" android:exported="false" />
         <activity android:name=".NotebookActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".BrainActivity" android:exported="false" />
         <provider android:name=".ShareProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
@@ -173,6 +174,10 @@
 
         <receiver
             android:name=".NudgeReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ShareReceiver"
             android:exported="false" />
 
         <receiver

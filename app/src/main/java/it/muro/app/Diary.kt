@@ -493,6 +493,12 @@ object ShareCard {
         val n = Streak.current(c)
         val best = Streak.best(c)
         return when (kind) {
+            "week" -> {
+                val cl = Rituals.weekClean(c)
+                if (cl >= 5) arrayOf("trophy", "bg_golden", L.t("Settimana d'oro"), L.f("%d giorni puliti su 7", cl))
+                else if (cl >= 1) arrayOf("thumb", "bg_teal", L.t("La mia settimana"), L.f("%d giorni puliti su 7", cl))
+                else arrayOf("climb", "bg_sunrise", L.t("Nuova settimana"), L.t("si riparte, un giorno alla volta"))
+            }
             "saved" -> {
                 val m = Stats.minutesTotal(c)
                 if (m >= 1440) arrayOf("treasure", "bg_golden", L.t("Un giorno intero"), L.t("riconquistato dagli schermi"))
@@ -556,7 +562,7 @@ object ShareCard {
         p.clearShadowLayer()
 
         // scheda in basso
-        val card = RectF(56f, 1290f, W - 56f, 1780f)
+        val card = RectF(56f, 1290f, W - 56f, 1765f)
         p.color = Color.argb(225, 255, 255, 255)
         cv.drawRoundRect(card, 44f, 44f, p)
         p.textAlign = Paint.Align.LEFT
@@ -591,6 +597,32 @@ object ShareCard {
                 cv.drawText(dd.toString(), cx, cy + 10f, p)
                 if (day == today && fl != null) cv.drawBitmap(fl, null, RectF(cx - 16f, cy - 56f, cx + 16f, cy - 22f), p)
             }
+        } else if (kind == "week") {
+            val base = LocalDate.now().toEpochDay()
+            val clean = Streak.days(c)
+            val cw = (card.width() - 60f) / 7f
+            p.textAlign = Paint.Align.CENTER
+            for (i in 6 downTo 0) {
+                val day = base - i
+                val cx = card.left + 30f + cw * (6 - i) + cw / 2f
+                val cy = card.top + 90f
+                val ok = clean.contains(day)
+                p.color = if (ok) Color.parseColor("#FF8A1F") else Color.parseColor("#D5DEE8")
+                cv.drawCircle(cx, cy, 34f, p)
+                p.typeface = fb
+                p.textSize = 30f
+                p.color = if (ok) Color.WHITE else Color.parseColor("#6F859B")
+                val wd = java.time.LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale(L.lang))
+                cv.drawText(wd.uppercase(), cx, cy + 11f, p)
+            }
+            p.typeface = fb
+            p.color = Color.parseColor("#6A2FD6")
+            p.textSize = 110f
+            cv.drawText(Stats.hours(Rituals.weekSaved(c)), W / 2f, card.top + 270f, p)
+            p.typeface = fm
+            p.textSize = 40f
+            p.color = ink
+            cv.drawText(L.t("risparmiate questa settimana"), W / 2f, card.top + 335f, p)
         } else if (kind == "saved") {
             p.typeface = fb
             p.textAlign = Paint.Align.CENTER
@@ -635,12 +667,26 @@ object ShareCard {
                 cv.drawText(stats[i][1], cx, cy + 50f, p)
             }
         }
-        p.textAlign = Paint.Align.CENTER
-        p.typeface = fm
-        p.textSize = 36f
+        // promo Argina in basso
+        p.clearShadowLayer()
+        val pill = RectF(56f, 1788f, W - 56f, 1898f)
+        p.color = Color.argb(235, 10, 26, 50)
+        cv.drawRoundRect(pill, 55f, 55f, p)
+        if (logo != null) cv.drawBitmap(logo, null, RectF(pill.left + 18f, pill.top + 15f, pill.left + 98f, pill.top + 95f), p)
+        p.textAlign = Paint.Align.LEFT
+        p.typeface = fb
         p.color = Color.WHITE
-        p.setShadowLayer(10f, 0f, 3f, Color.argb(150, 0, 0, 0))
-        cv.drawText(L.t("Niente Shorts, niente Reels."), W / 2f, 1850f, p)
+        p.textSize = 38f
+        cv.drawText("Argina", pill.left + 120f, pill.top + 50f, p)
+        p.typeface = fm
+        p.textSize = 27f
+        p.color = Color.parseColor("#BFD4EA")
+        cv.drawText(Rituals.tagline(), pill.left + 120f, pill.top + 90f, p)
+        p.textAlign = Paint.Align.RIGHT
+        p.typeface = fb
+        p.textSize = 27f
+        p.color = Color.parseColor("#FFB347")
+        cv.drawText(L.t("Scaricala su Google Play"), pill.right - 30f, pill.top + 66f, p)
         return bmp
     }
 
@@ -654,19 +700,20 @@ object ShareCard {
             val i = Intent(Intent.ACTION_SEND)
             i.type = "image/png"
             i.putExtra(Intent.EXTRA_STREAM, uri)
-            i.putExtra(Intent.EXTRA_TEXT, L.t("Niente Shorts, niente Reels.") + " #Argina")
+            i.putExtra(Intent.EXTRA_TEXT, Rituals.tagline() + " " + Rituals.PLAY + " #Argina")
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            a.startActivity(Intent.createChooser(i, L.t("Condividi")))
+            val pi = android.app.PendingIntent.getBroadcast(a, 31, Intent(a, ShareReceiver::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+            a.startActivity(Intent.createChooser(i, L.t("Condividi"), pi.intentSender))
         } catch (e: Exception) {
             Toast.makeText(a, L.t("Non riesco a creare l'immagine"), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun choose(a: Activity) {
-        val names = arrayOf(L.t("La mia serie"), L.t("Il tempo risparmiato"))
-        val kinds = arrayOf("streak", "saved")
+        val names = arrayOf(L.t("La mia serie"), L.t("Il tempo risparmiato"), L.t("La mia settimana"))
+        val kinds = arrayOf("streak", "saved", "week")
         android.app.AlertDialog.Builder(a)
-            .setTitle(L.t("Cosa vuoi condividere?"))
+            .setTitle(L.t("Condividi e ricevi punti bonus"))
             .setItems(names) { _, w -> share(a, kinds[w]) }
             .show()
     }
@@ -1030,5 +1077,179 @@ class BrainActivity : Activity() {
             Toast.makeText(this, L.t("Salvato"), Toast.LENGTH_SHORT).show()
         }, lp(10))
         setContentView(root)
+    }
+}
+
+
+object Rituals {
+    const val PLAY = "https://play.google.com/store/apps/details?id=it.argina.app"
+
+    fun tagline(): String = when (Math.floorMod(LocalDate.now().toEpochDay().toInt(), 4)) {
+        0 -> L.t("Niente Shorts, niente Reels.")
+        1 -> L.t("Riprenditi il tuo tempo.")
+        2 -> L.t("Il tuo cervello ti ringrazia.")
+        else -> L.t("Scrolla meno, vivi di più.")
+    }
+
+    // ---- obiettivo del giorno
+    fun goalIdx(c: Context): Int = Math.floorMod(LocalDate.now().toEpochDay().toInt(), 7)
+
+    fun goalText(i: Int): String = when (i) {
+        0 -> L.t("Nessun feed prima di pranzo.")
+        1 -> L.t("Fai 10 minuti di camminata senza telefono.")
+        2 -> L.t("Leggi 10 pagine di un libro.")
+        3 -> L.t("Stasera il telefono resta fuori dalla camera.")
+        4 -> L.t("Chiama o scrivi a qualcuno a cui tieni.")
+        5 -> L.t("Scrivi due righe nel quaderno.")
+        else -> L.t("Fai una pausa di 5 minuti senza schermi.")
+    }
+
+    fun goalDone(c: Context): Boolean = Store.l(c, "goal_done", -1L) == LocalDate.now().toEpochDay()
+
+    fun complete(c: Context): Boolean {
+        if (goalDone(c)) return false
+        Store.setL(c, "goal_done", LocalDate.now().toEpochDay())
+        Game.earn(c, 10)
+        return true
+    }
+
+    // ---- cosa vale il tempo risparmiato
+    fun worth(c: Context): String? {
+        val m = Stats.minutesTotal(c)
+        if (m < 60) return null
+        val opts = ArrayList<String>()
+        val b = m / 360
+        if (b >= 1) opts.add(if (b == 1) L.t("circa un libro letto") else L.f("circa %d libri letti", b))
+        val f = m / 110
+        if (f >= 1) opts.add(if (f == 1) L.t("circa un film") else L.f("circa %d film", f))
+        val w = m / 30
+        if (w >= 1) opts.add(if (w == 1) L.t("una passeggiata da mezz'ora") else L.f("circa %d passeggiate da mezz'ora", w))
+        val g = m / 45
+        if (g >= 1) opts.add(if (g == 1) L.t("un allenamento da 45 minuti") else L.f("circa %d allenamenti da 45 minuti", g))
+        if (opts.isEmpty()) return null
+        return L.f("Per farti un'idea: %s.", opts[Math.floorMod(LocalDate.now().toEpochDay().toInt(), opts.size)])
+    }
+
+    // ---- settimana
+    fun weekClean(c: Context): Int {
+        val clean = Streak.days(c)
+        val base = LocalDate.now().toEpochDay()
+        var n = 0
+        for (i in 0..6) if (clean.contains(base - i)) n++
+        return n
+    }
+
+    fun weekSaved(c: Context): Int {
+        val base = LocalDate.now().toEpochDay()
+        var n = 0
+        for (i in 0..6) n += Math.max(0, Stats.savedOn(c, base - i))
+        return n
+    }
+
+    fun isWeekDay(): Boolean {
+        val d = LocalDate.now().dayOfWeek
+        return d == java.time.DayOfWeek.SUNDAY || d == java.time.DayOfWeek.MONDAY
+    }
+
+    /** Premio settimanale, una sola volta per settimana. Restituisce i punti dati. */
+    fun weekReward(c: Context): Int {
+        val cl = weekClean(c)
+        val id = LocalDate.now().toEpochDay() / 7
+        if (cl < 5 || Store.l(c, "wk_rew", -1L) == id) return 0
+        Store.setL(c, "wk_rew", id)
+        Game.earn(c, 20)
+        if (cl >= 7) Game.addShields(c, 1)
+        return 20
+    }
+
+    /** Premio per la condivisione: al massimo uno ogni 3 giorni. */
+    fun shareReward(c: Context): Int {
+        val today = LocalDate.now().toEpochDay()
+        if (today - Store.l(c, "share_rew", -100L) < 3) return 0
+        Store.setL(c, "share_rew", today)
+        Game.earn(c, 25)
+        if (today - Store.l(c, "share_shield", -100L) >= 7) {
+            Store.setL(c, "share_shield", today)
+            Game.addShields(c, 1)
+        }
+        return 25
+    }
+}
+
+class ShareReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent?) {
+        L.init(c)
+        if (Rituals.shareReward(c) > 0) Toast.makeText(c, L.t("Grazie! +25 punti bonus"), Toast.LENGTH_LONG).show()
+    }
+}
+
+class WeekActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L.wrap(newBase))
+    }
+
+    private fun dp(v: Int) = Kit.dp(this, v)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        L.init(this)
+        val bgc = Color.parseColor("#12365C")
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bgc))
+        window.statusBarColor = bgc
+        window.navigationBarColor = bgc
+        val cl = Rituals.weekClean(this)
+        val rew = Rituals.weekReward(this)
+        val sv = ScrollView(this)
+        sv.setBackgroundColor(bgc)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER_HORIZONTAL
+        col.setPadding(dp(22), dp(40), dp(22), dp(30))
+        sv.addView(col)
+
+        fun tv(s: String, sp: Float, color: Int, bold: Boolean): TextView {
+            val t = Kit.label(this, s, sp, color, bold)
+            t.gravity = Gravity.CENTER
+            return t
+        }
+        col.addView(tv(L.t("La tua settimana"), 26f, Color.WHITE, true))
+        val pose = if (cl >= 5) "pose_trophy_01" else if (cl >= 1) "pose_thumb_01" else "pose_climb_01"
+        ArtPack.get(this, pose)?.let { bmp ->
+            val iv = ImageView(this)
+            iv.setImageBitmap(bmp)
+            iv.adjustViewBounds = true
+            col.addView(iv, LinearLayout.LayoutParams(dp(220), dp(220)).also { it.topMargin = dp(10) })
+        }
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER
+        val clean = Streak.days(this)
+        val base = LocalDate.now().toEpochDay()
+        for (i in 6 downTo 0) {
+            val day = base - i
+            val ok = clean.contains(day)
+            val d = tv(LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale(L.lang)).uppercase(), 14f, if (ok) Color.WHITE else Color.parseColor("#8FA6BF"), true)
+            val g = android.graphics.drawable.GradientDrawable()
+            g.shape = android.graphics.drawable.GradientDrawable.OVAL
+            g.setColor(if (ok) Color.parseColor("#FF8A1F") else Color.parseColor("#24507F"))
+            d.background = g
+            row.addView(d, LinearLayout.LayoutParams(dp(38), dp(38)).also { it.setMargins(dp(3), 0, dp(3), 0) })
+        }
+        col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(8) })
+        col.addView(tv(L.f("%d giorni puliti su 7", cl), 20f, Color.WHITE, true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(20) })
+        col.addView(tv(L.f("%s risparmiate questa settimana", Stats.hours(Rituals.weekSaved(this))), 16f, Color.parseColor("#BFD4EA"), false), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(6) })
+        val line = when {
+            cl >= 7 -> L.t("Settimana perfetta. Sei inarrestabile.")
+            cl >= 5 -> L.t("Settimana d'oro! Argi è fiero di te.")
+            cl >= 1 -> L.t("Una buona settimana. La prossima può andare ancora meglio.")
+            else -> L.t("Settimana difficile, capita. Domani è un nuovo inizio.")
+        }
+        col.addView(tv(line, 16f, Color.parseColor("#FFB347"), true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(16) })
+        if (rew > 0) col.addView(tv(L.t("Premio settimanale: +20 punti"), 15f, Color.WHITE, true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(10) })
+        val sb = Kit.button(this, L.t("Condividi la settimana"), Kit.Style.PRIMARY) { ShareCard.share(this, "week") }
+        col.addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(26) })
+        val cb = Kit.button(this, L.t("Chiudi"), Kit.Style.OUTLINE) { finish() }
+        col.addView(cb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(10) })
+        setContentView(sv)
     }
 }

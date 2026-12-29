@@ -215,7 +215,10 @@ class GuardService : AccessibilityService() {
     private fun handle(pkg: String, root: AccessibilityNodeInfo) {
         // 1) protezione delle impostazioni di Muro
         val updateOk = pkg.contains("packageinstaller") && !isRemoveScreen(root)
-        if (!Gates.unlockActive(this) && !updateOk && isGuardPkg(pkg) &&
+        val grantWin = Store.l(this, "usage_win", 0L) > System.currentTimeMillis() && !Usage.granted(this) &&
+            (hasText(root, "utilizzo") || hasText(root, "usage") || hasText(root, "limitat") || hasText(root, "restricted") ||
+                hasText(root, "Info app") || hasText(root, "App info") || hasText(root, "Informazioni"))
+        if (!Gates.unlockActive(this) && !updateOk && !grantWin && isGuardPkg(pkg) &&
             (hasText(root, "Argina") || hasText(root, "DNS privato") || hasText(root, "Private DNS"))
         ) {
             kick(L.t("Argina: impostazioni protette"), true)

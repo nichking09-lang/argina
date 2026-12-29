@@ -758,6 +758,12 @@ class PanelActivity : Activity() {
         val sh = SavedHero(this)
         sh.layoutParams = lp(12)
         dyn.addView(sh)
+        Rituals.worth(this)?.let { w ->
+            val wt = text(w, 13.5f, dim, false)
+            wt.gravity = Gravity.CENTER
+            wt.layoutParams = lp(8)
+            dyn.addView(wt)
+        }
 
         if (!Usage.granted(this)) {
             val uc = card(L.t("Misura il tempo vero"), L.t("Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono."), null)
@@ -767,6 +773,7 @@ class PanelActivity : Activity() {
                     .setMessage(L.t("Nella lista scegli Argina e attiva \"Consenti accesso\".\n\nSe Android dice \"Impostazione limitata\" o \"Impostazioni protette\": è normale per le app installate fuori dal Play Store. Apri \"Info app\" di Argina, tocca i tre puntini in alto a destra, scegli \"Consenti impostazioni limitate\" e poi riprova."))
                     .setPositiveButton(L.t("Apri accesso ai dati")) { _, _ ->
                         try {
+                            Store.setL(this, "usage_win", System.currentTimeMillis() + 240000L)
                             startActivity(Usage.settingsIntent())
                         } catch (e: Exception) {
                             toast(L.t("Non riesco ad aprire le impostazioni."))
@@ -774,6 +781,7 @@ class PanelActivity : Activity() {
                     }
                     .setNeutralButton(L.t("Info app")) { _, _ ->
                         try {
+                            Store.setL(this, "usage_win", System.currentTimeMillis() + 240000L)
                             startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)))
                         } catch (e: Exception) {
                             toast(L.t("Non riesco ad aprire le impostazioni."))
@@ -787,8 +795,13 @@ class PanelActivity : Activity() {
         }
 
         val lostN = Streak.lostRecoverable(this)
+        if (lostN == 0 && Gates.armed(this) && Store.l(this, "st_dirty", -1L) == java.time.LocalDate.now().toEpochDay()) {
+            card(L.t("Oggi è andata così"), L.f("Succede a tutti. I giorni di prima restano tuoi (record: %d) e da domani si riparte.", Streak.best(this)), null)
+        }
         if (lostN > 0) {
-            val rc = card(L.f("Hai perso %d giorni di serie", lostN), L.t("Puoi rimetterli al loro posto, ma solo per oggi e domani."), null)
+            val rc = card(L.f("Hai perso %d giorni di serie", lostN), L.f("Un giorno storto non cancella quello che hai fatto: il tuo record di %d giorni resta tuo. Puoi rimettere la serie al suo posto, ma solo per oggi e domani.", Streak.best(this)), null)
+            val why0 = Store.s(this, "why", "").trim()
+            if (why0.isNotEmpty()) rc.addView(text("«" + why0 + "»", 15f, acc, false).also { it.setPadding(0, dp(2), 0, dp(10)) })
             ArtPack.get(this, "pose_plead_01")?.let { bmp ->
                 val iv = ImageView(this)
                 iv.setImageBitmap(bmp)
@@ -812,6 +825,29 @@ class PanelActivity : Activity() {
                     refresh()
                 }
             })
+        }
+
+        if (Gates.armed(this)) {
+            val gi = Rituals.goalIdx(this)
+            if (gi == 5 && Diary.has(this, java.time.LocalDate.now().toEpochDay())) Rituals.complete(this)
+            val gdone = Rituals.goalDone(this)
+            val gc = card(if (gdone) L.t("Obiettivo di oggi: fatto") else L.t("Obiettivo del giorno"), Rituals.goalText(gi), null)
+            if (!gdone) {
+                if (gi == 5) {
+                    gc.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
+                } else {
+                    gc.addView(btn(L.t("Fatto"), primary = true) {
+                        Rituals.complete(this)
+                        toast(L.t("+10 punti"))
+                        lastSig = ""
+                        refresh()
+                    })
+                }
+            }
+        }
+        if (Rituals.isWeekDay() && Gates.armed(this)) {
+            val wc = card(L.t("La tua settimana è pronta"), L.t("Guarda quanti giorni puliti hai fatto e quanto tempo hai riconquistato."), null)
+            wc.addView(btn(L.t("Guarda"), primary = true) { startActivity(Intent(this, WeekActivity::class.java)) })
         }
 
         val ban = LinearLayout(this)
@@ -1589,8 +1625,16 @@ class PanelActivity : Activity() {
         })
 
         val nOn = Nudge.enabled(this)
-        c.addView(btn(L.t("Incoraggiamenti") + ": " + if (nOn) L.t("sì") else L.t("no")) {
-            Store.setB(this, "nudge_off", nOn)
+        val nRare = Store.b(this, "nudge_rare")
+        c.addView(btn(L.t("Incoraggiamenti") + ": " + (if (!nOn) L.t("no") else if (nRare) L.t("ogni tanto") else L.t("ogni giorno"))) {
+            if (!nOn) {
+                Store.setB(this, "nudge_off", false)
+                Store.setB(this, "nudge_rare", false)
+            } else if (nRare) {
+                Store.setB(this, "nudge_off", true)
+            } else {
+                Store.setB(this, "nudge_rare", true)
+            }
             Nudge.schedule(this)
             if (!nOn && Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED

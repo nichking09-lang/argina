@@ -212,15 +212,24 @@ object Widgets {
             if (n >= 7) list.add("climb")
         }
         val pose = list[seed % list.size]
-        val mode = if ((seed / 3) % 3 == 0) 2 else 0 // 0 primo piano del viso, 2 posa intera
-
         val bgName = when {
-            slipped -> arrayOf("bg_icy", "bg_lavender", "bg_cobalt")[seed % 3]
-            theme == 1 -> "bg_sunrise"
-            theme == 2 -> "bg_icy"
-            theme == 3 -> "bg_forest"
-            n >= 14 -> "bg_golden"
-            else -> arrayOf("bg_cobalt", "bg_sunrise", "bg_teal", "bg_mint", "bg_rose", "bg_lavender")[seed % 6]
+            slipped -> "slip"
+            theme == 1 -> "sunrise"
+            theme == 2 -> "icy"
+            theme == 3 -> "mint"
+            n >= 14 -> "gold"
+            else -> arrayOf("cobalt", "sunrise", "teal", "mint", "rose", "lavender")[seed % 6]
+        }
+        val cols = when (bgName) {
+            "cobalt" -> intArrayOf(0xFF3A74FF.toInt(), 0xFF6A3FE0.toInt())
+            "sunrise" -> intArrayOf(0xFFFFA23F.toInt(), 0xFFFF4F8B.toInt())
+            "teal" -> intArrayOf(0xFF1CC8BC.toInt(), 0xFF2B78E6.toInt())
+            "mint" -> intArrayOf(0xFF4FDC9C.toInt(), 0xFF1FA0CC.toInt())
+            "rose" -> intArrayOf(0xFFFF80B8.toInt(), 0xFF8A5CF5.toInt())
+            "lavender" -> intArrayOf(0xFFA384FF.toInt(), 0xFF4C6BFF.toInt())
+            "icy" -> intArrayOf(0xFF7FD6FF.toInt(), 0xFF3D6FE0.toInt())
+            "gold" -> intArrayOf(0xFFFFCB45.toInt(), 0xFFFF7A1F.toInt())
+            else -> intArrayOf(0xFF6A7DC0.toInt(), 0xFF2F3A78.toInt())
         }
         val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -228,30 +237,60 @@ object Widgets {
         val clip = Path()
         clip.addRoundRect(box, rr, rr, Path.Direction.CW)
         cv.clipPath(clip)
-        val bgB = ArtPack.get(ctx, if (wide) bgName + "_wide_01" else bgName + "_01") ?: ArtPack.get(ctx, bgName + "_01")
-        if (bgB != null) cover(cv, bgB, box, 0.5f, 0.5f, 1f) else {
-            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#1FA3C9"), Color.parseColor("#2D6CDF"), Shader.TileMode.CLAMP)
-            cv.drawRect(box, p)
-            p.shader = null
+        val dd = ctx.resources.displayMetrics.density
+        p.shader = LinearGradient(0f, 0f, w * 0.7f, h.toFloat(), cols[0], cols[1], Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        // luci morbide: una calda in alto a sinistra, una scura in basso a destra
+        p.shader = android.graphics.RadialGradient(w * 0.2f, h * 0.05f, Math.max(w, h) * 0.75f, Color.argb(95, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        p.shader = android.graphics.RadialGradient(w * 0.95f, h * 1.0f, Math.max(w, h) * 0.8f, Color.argb(90, 10, 10, 50), Color.argb(0, 10, 10, 50), Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        // aloncino dietro Argi
+        val gcx = if (wide) w * 0.78f else w * 0.5f
+        val gcy = if (wide) h * 0.5f else h * 0.40f
+        p.shader = android.graphics.RadialGradient(gcx, gcy, Math.min(w, h) * 0.55f, Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRect(box, p)
+        p.shader = null
+        // scintille fisse
+        val rnd = java.util.Random((seed % 50).toLong() + 11L)
+        p.color = Color.WHITE
+        for (i in 0 until 9) {
+            val sx = rnd.nextFloat() * w
+            val sy = rnd.nextFloat() * h * 0.75f
+            val sr = (1.2f + rnd.nextFloat() * 2.2f) * dd
+            p.alpha = 70 + rnd.nextInt(110)
+            cv.drawCircle(sx, sy, sr, p)
+            if (i % 3 == 0) {
+                p.strokeWidth = dd
+                cv.drawLine(sx - sr * 2.6f, sy, sx + sr * 2.6f, sy, p)
+                cv.drawLine(sx, sy - sr * 2.6f, sx, sy + sr * 2.6f, p)
+            }
         }
+        p.alpha = 255
 
-        val face = ArtPack.get(ctx, "face_" + pose + "_01")
         val full = ArtPack.get(ctx, "pose_" + pose + "_01")
-        if (mode == 0 && face != null) {
-            cover(cv, face, box, 0.5f, 0.45f, 1f)
-        } else if (full != null) {
-            val ph = if (wide) h * 1.08f else h * 0.80f
+        if (full != null) {
+            val ph = if (wide) h * 1.02f else h * 0.78f
             val pw = ph * full.width / full.height
-            val x0 = if (wide) w - pw * 0.95f else (w - pw) / 2f
-            val y0 = if (wide) h - ph * 0.97f else h * 0.02f
+            val x0 = if (wide) w - pw * 0.98f else (w - pw) / 2f
+            val y0 = if (wide) h - ph * 0.98f else h * 0.03f
+            // ombra a terra
+            p.color = Color.argb(70, 10, 10, 50)
+            cv.drawOval(RectF(x0 + pw * 0.2f, y0 + ph * 0.90f, x0 + pw * 0.8f, y0 + ph * 1.0f), p)
             cv.drawBitmap(full, null, RectF(x0, y0, x0 + pw, y0 + ph), p)
         }
 
-        // velo per far leggere il testo + profondita'
-        p.shader = LinearGradient(0f, h * 0.45f, 0f, h.toFloat(), Color.argb(0, 4, 12, 30), Color.argb(170, 4, 12, 30), Shader.TileMode.CLAMP)
+        // velo leggero per leggere il testo
+        p.shader = LinearGradient(0f, h * 0.55f, 0f, h.toFloat(), Color.argb(0, 8, 10, 50), Color.argb(120, 8, 10, 50), Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
-        p.shader = android.graphics.RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f, Color.argb(0, 0, 0, 0), Color.argb(40, 0, 0, 0), Shader.TileMode.CLAMP)
-        cv.drawRect(box, p)
+        // riflesso lucido in alto e luce sul bordo
+        p.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, Color.argb(60, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRoundRect(RectF(w * 0.03f, h * 0.02f, w * 0.97f, h * 0.48f), rr * 0.8f, rr * 0.8f, p)
+        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2f * dd
+        cv.drawRoundRect(RectF(dd, dd, w - dd, h - dd), rr, rr, p)
+        p.style = Paint.Style.FILL
         p.shader = null
 
         // testo: solo il tempo risparmiato
