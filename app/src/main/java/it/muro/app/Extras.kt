@@ -16,7 +16,7 @@ import java.util.Calendar
 
 /** Illustrazioni (alberi, pose di Argi, sfondi...) impacchettate in un solo file con un indice. */
 object ArtPack {
-    private const val VER = 4
+    private const val VER = 5
     private var idx: HashMap<String, IntArray>? = null
     private var file: File? = null
     private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) {

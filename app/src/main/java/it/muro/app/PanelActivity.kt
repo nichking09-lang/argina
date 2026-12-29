@@ -762,11 +762,25 @@ class PanelActivity : Activity() {
         if (!Usage.granted(this)) {
             val uc = card(L.t("Misura il tempo vero"), L.t("Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono."), null)
             uc.addView(btn(L.t("Attiva"), primary = true) {
-                try {
-                    startActivity(Usage.settingsIntent())
-                } catch (e: Exception) {
-                    toast(L.t("Non riesco ad aprire le impostazioni."))
-                }
+                AlertDialog.Builder(this)
+                    .setTitle(L.t("Accesso ai dati di utilizzo"))
+                    .setMessage(L.t("Nella lista scegli Argina e attiva \"Consenti accesso\".\n\nSe Android dice \"Impostazione limitata\" o \"Impostazioni protette\": è normale per le app installate fuori dal Play Store. Apri \"Info app\" di Argina, tocca i tre puntini in alto a destra, scegli \"Consenti impostazioni limitate\" e poi riprova."))
+                    .setPositiveButton(L.t("Apri accesso ai dati")) { _, _ ->
+                        try {
+                            startActivity(Usage.settingsIntent())
+                        } catch (e: Exception) {
+                            toast(L.t("Non riesco ad aprire le impostazioni."))
+                        }
+                    }
+                    .setNeutralButton(L.t("Info app")) { _, _ ->
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)))
+                        } catch (e: Exception) {
+                            toast(L.t("Non riesco ad aprire le impostazioni."))
+                        }
+                    }
+                    .setNegativeButton(L.t("Annulla"), null)
+                    .show()
             })
         } else {
             Usage.measureBaseline(this)

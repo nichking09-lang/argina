@@ -153,6 +153,12 @@ class ChunkDrawable(
         return this
     }
 
+    private fun mix(a: Int, b: Int, f: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt()
+    )
+
     override fun isStateful(): Boolean = press
 
     override fun onStateChange(state: IntArray): Boolean {
@@ -174,8 +180,22 @@ class ChunkDrawable(
         p.style = Paint.Style.FILL
         p.color = if (stroke != 0) stroke else lip
         if (!pressed) cv.drawRoundRect(lipRect, r, r, p)
-        p.color = face
+        val fh = faceRect.height()
+        p.shader = LinearGradient(0f, faceRect.top, 0f, faceRect.bottom, mix(face, Color.WHITE, 0.12f), mix(face, Color.BLACK, 0.09f), Shader.TileMode.CLAMP)
         cv.drawRoundRect(faceRect, r, r, p)
+        p.shader = null
+        // riflesso lucido sulla meta' alta
+        val g = Math.max(1.5f, r / 9f)
+        p.shader = LinearGradient(0f, faceRect.top, 0f, faceRect.top + fh * 0.55f, Color.argb(if (press) 64 else 34, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRoundRect(RectF(faceRect.left + g * 2f, faceRect.top + g, faceRect.right - g * 2f, faceRect.top + fh * 0.52f), r * 0.8f, r * 0.8f, p)
+        p.shader = null
+        // luce di bordo in alto
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = g
+        p.shader = LinearGradient(0f, faceRect.top, 0f, faceRect.top + fh * 0.5f, Color.argb(if (press) 120 else 70, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        cv.drawRoundRect(RectF(faceRect.left + g / 2f, faceRect.top + g / 2f, faceRect.right - g / 2f, faceRect.bottom - g / 2f), r, r, p)
+        p.shader = null
+        p.style = Paint.Style.FILL
         if (stroke != 0 && strokeW > 0f) {
             p.style = Paint.Style.STROKE
             p.strokeWidth = strokeW

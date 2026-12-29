@@ -2,6 +2,9 @@ package it.muro.app
 
 object TrEs {
     val m: Map<String, String> = mapOf(
+        "Accesso ai dati di utilizzo" to "Acceso a datos de uso",
+        "Nella lista scegli Argina e attiva \"Consenti accesso\".\n\nSe Android dice \"Impostazione limitata\" o \"Impostazioni protette\": è normale per le app installate fuori dal Play Store. Apri \"Info app\" di Argina, tocca i tre puntini in alto a destra, scegli \"Consenti impostazioni limitate\" e poi riprova." to "En la lista elige Argina y activa \"Permitir acceso\".\n\nSi Android dice \"Ajuste restringido\" o \"Ajustes protegidos\": es normal en apps instaladas fuera de Play Store. Abre \"Info de la app\" de Argina, toca los tres puntos arriba a la derecha, elige \"Permitir ajustes restringidos\" y vuelve a intentarlo.",
+        "Apri accesso ai dati" to "Abrir acceso a datos",
         "Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono." to "Con el acceso a los datos de uso, Argina lee en tu teléfono cuánto usabas feeds y vídeos antes y cuánto los usas ahora. El tiempo ahorrado y el cerebro serán precisos. Todo se queda en tu teléfono.",
         "Misura il tempo vero" to "Mide el tiempo real",
         "Non riesco ad aprire le impostazioni." to "No puedo abrir los ajustes.",
