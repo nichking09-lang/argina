@@ -278,7 +278,9 @@ class PanelActivity : Activity() {
         h.removeCallbacks(tick)
         h.post(tick)
         if (Store.b(this, "onboarded")) {
-            if (!Store.b(this, "bl_set")) askBaseline()
+            if (!Store.b(this, "intro_seen")) {
+                startActivity(Intent(this, IntroActivity::class.java))
+            } else if (!Store.b(this, "bl_set")) askBaseline()
             if (Edition.MONETIZATION) {
                 Monetization.sync(this) {
                     lastSig = ""
@@ -765,6 +767,23 @@ class PanelActivity : Activity() {
             dyn.addView(wt)
         }
 
+        val whyQ = Store.s(this, "why", "").trim()
+        if (whyQ.isNotEmpty()) {
+            val wq = text("«" + (if (whyQ.length > 90) whyQ.take(87) + "…" else whyQ) + "»", 13.5f, acc, true)
+            wq.gravity = Gravity.CENTER
+            wq.layoutParams = lp(6)
+            dyn.addView(wq)
+        }
+        Keepsakes.fresh(this)?.let { toast(L.f("Nuovo ricordo sbloccato: %s", it)) }
+        if (Store.b(this, "bl_set") && Stats.baseline(this) >= 30 && !Store.b(this, "base_card_seen")) {
+            val bm = Stats.baseline(this)
+            val bc = card(L.t("Il tuo punto di partenza"), L.f("Prima di Argina i feed ti prendevano circa %s al giorno. In un anno sono %d giorni interi.", Stats.hours(bm), Math.max(1, bm * 365 / 1440)), null)
+            bc.addView(btn(L.t("Ho capito, ora cambio")) {
+                Store.setB(this, "base_card_seen", true)
+                lastSig = ""
+                refresh()
+            })
+        }
         if (!Usage.granted(this)) {
             val uc = card(L.t("Misura il tempo vero"), L.t("Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono."), null)
             uc.addView(btn(L.t("Attiva"), primary = true) {
@@ -827,6 +846,18 @@ class PanelActivity : Activity() {
             })
         }
 
+        if (Edition.MONETIZATION && lostN == 0 && Gates.armed(this) && (!Entitlements.isPro(this) || BuildConfig.UNLIMITED) &&
+            Stats.daysSinceInstall(this) >= 3 && Streak.current(this) >= 3 &&
+            Store.l(this, "st_dirty", -1L) != today() && today() - Store.l(this, "promo_last", -100L) >= 5L
+        ) {
+            val pc = card(L.t("Argina Pro"), L.t("Niente pubblicità, punti doppi e uno scudo ogni settimana. Sostieni Argina e vai ancora più lontano."), null)
+            pc.addView(btn(L.t("Scopri Pro"), primary = true) { Monetization.buyPro(this) { } })
+            pc.addView(btn(L.t("Più tardi")) {
+                Store.setL(this, "promo_last", today())
+                lastSig = ""
+                refresh()
+            })
+        }
         if (Gates.armed(this)) {
             val gi = Rituals.goalIdx(this)
             if (gi == 5 && Diary.has(this, java.time.LocalDate.now().toEpochDay())) Rituals.complete(this)
@@ -1093,9 +1124,10 @@ class PanelActivity : Activity() {
 
     private fun buildPlan() {
         if (!Edition.MONETIZATION) return
-        val pro = Entitlements.isPro(this)
+        val pro = Entitlements.isPro(this) && !BuildConfig.UNLIMITED
         val pass = Entitlements.dayPassActive(this)
         val sub = when {
+            BuildConfig.UNLIMITED -> L.t("Versione di prova: tutto sbloccato")
             pro -> L.t("Pro attivo")
             pass -> L.f("Attivo ancora %s", LauncherData.lockText(Entitlements.dayPassUntil(this) - System.currentTimeMillis()))
             else -> L.t("Spento")
@@ -1357,6 +1389,7 @@ class PanelActivity : Activity() {
         dyn.addView(hd)
 
         buildChest()
+        buildCollection()
 
         val c = card(L.t("Missioni di oggi"), "", null)
         val list = missions()
@@ -1379,6 +1412,36 @@ class PanelActivity : Activity() {
         }
 
         buildPointsInfo()
+    }
+
+    private fun buildCollection() {
+        val items = Keepsakes.items(this)
+        val got = items.count { it.done }
+        val cc = card(L.t("La tua collezione"), L.f("Titolo: %s", Keepsakes.title(this)) + "  ·  " + L.f("%d di %d", got, items.size), null)
+        var row: LinearLayout? = null
+        for (i in items.indices) {
+            if (i % 4 == 0) {
+                row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                cc.addView(row, lp(10))
+            }
+            val it = items[i]
+            val cell = LinearLayout(this)
+            cell.orientation = LinearLayout.VERTICAL
+            cell.gravity = Gravity.CENTER_HORIZONTAL
+            val iv = ImageView(this)
+            ArtPack.get(this, "pose_" + it.pose + "_01")?.let { b -> iv.setImageBitmap(b) }
+            if (!it.done) {
+                val cm = android.graphics.ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 70f, 0f, 0f, 0f, 0f, 78f, 0f, 0f, 0f, 0f, 100f, 0f, 0f, 0f, 0.55f, 0f))
+                iv.colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+            }
+            cell.addView(iv, LinearLayout.LayoutParams(dp(64), dp(64)))
+            cell.addView(text(if (it.done) it.title else "?", 11f, if (it.done) fg else dim, true).also { t -> t.gravity = Gravity.CENTER })
+            cell.setOnClickListener { _ -> toast(if (it.done) it.title else it.how) }
+            row!!.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val rest = items.size % 4
+        if (rest != 0) for (k in rest until 4) row!!.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
     }
 
     private fun editSchedule(idx: Int) {

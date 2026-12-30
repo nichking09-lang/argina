@@ -210,6 +210,8 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
             } else {
                 p.alpha = (255 * enterF).toInt()
             }
+            // la fiamma e' solo un velo luminoso dietro: Argi e la scritta restano chiari
+            p.alpha = (p.alpha * 0.42f).toInt()
             cv.drawBitmap(fl, null, RectF(gx - fw / 2f, h * 0.97f - fh + (1f - enterF) * 30 * d, gx + fw / 2f, h * 0.97f + (1f - enterF) * 30 * d), p)
             p.colorFilter = null
             p.alpha = 255
@@ -218,16 +220,19 @@ class GloryView(ctx: Context, private val n: Int) : View(ctx) {
         val pose = if (n >= 30) "crown" else if (n >= 14) "gold" else if (n >= 5) "flame" else if (n >= 1) "thumb" else "wave"
         val art = ArtPack.get(context, "pose_" + pose + "_01")
         if (art != null) {
-            val ah = h * 0.50f
+            val ah = h * 0.62f
             val aw = ah * art.width / art.height
             val enter = ease3(t / 0.9f)
             val bob = 0f
-            val yb = h * 0.80f + (1f - enter) * 80 * d
+            val yb = h * 0.84f + (1f - enter) * 80 * d
             p.alpha = (255 * enter).toInt()
             cv.drawBitmap(art, null, RectF(w * 0.5f - aw / 2f - w * 0.0f, yb - ah + bob, w * 0.5f + aw / 2f, yb + bob), p)
             p.alpha = 255
         }
-        // numero gigante
+        // numero gigante (sopra Argi)
+        p.shader = RadialGradient(gx, h * 0.24f, w * 0.42f, Color.argb(120, 0, 0, 0), Color.argb(0, 0, 0, 0), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h * 0.5f, p)
+        p.shader = null
         p.typeface = fb
         p.textAlign = Paint.Align.CENTER
         val cnt = (n * ease3(t / 1.1f)).toInt()
@@ -407,10 +412,25 @@ class NotebookActivity : Activity() {
         sel = nd
         val v = makePage(sel)
         val w = holder.width.toFloat()
-        v.translationX = dir * w
-        holder.addView(v)
-        v.animate().translationX(0f).setDuration(260).start()
-        old?.animate()?.translationX(-dir * w)?.setDuration(260)?.withEndAction { holder.removeView(old) }?.start()
+        val hh = holder.height.toFloat()
+        val cd = 9000f * resources.displayMetrics.density
+        if (dir > 0) {
+            // la pagina corrente si gira come un foglio e scopre quella nuova
+            holder.addView(v, 0)
+            old?.let {
+                it.cameraDistance = cd
+                it.pivotX = 0f
+                it.pivotY = hh / 2f
+                it.animate().rotationY(-100f).setDuration(430).withEndAction { holder.removeView(it) }.start()
+            }
+        } else {
+            holder.addView(v)
+            v.cameraDistance = cd
+            v.pivotX = 0f
+            v.pivotY = hh / 2f
+            v.rotationY = -100f
+            v.animate().rotationY(0f).setDuration(430).withEndAction { old?.let { holder.removeView(it) } }.start()
+        }
         cur = v
     }
 
@@ -864,10 +884,11 @@ class BrainView(private val ctx: Context, private val days: Int) : View(ctx) {
         pt.shader = null
         val al = FloatArray(6)
         for (i in 0 until 6) {
-            val p = md[i] * k
+            // anche un piccolo miglioramento si vede: colore leggero, pieno solo se il settore e' guarito del tutto
+            val p = (if (md[i] > 0.02f) 0.3f + 0.7f * md[i].coerceIn(0f, 1f) else 0f) * k
             al[i] = if (sel < 0) p else if (i == sel) p + (1f - p) * sk else p * (1f - 0.7f * sk)
         }
-        BrainImg.draw(cv, ctx, pt, RectF(8 * d, 24 * d, w - 8 * d, h - 8 * d), al, md.average().toFloat() * 0.8f * k)
+        BrainImg.draw(cv, ctx, pt, RectF(8 * d, 24 * d, w - 8 * d, h - 8 * d), al, Brain.start(ctx) * k)
         if (sel >= 0) {
             pt.typeface = fb
             pt.textAlign = Paint.Align.CENTER
@@ -1024,6 +1045,8 @@ class BrainActivity : Activity() {
         }
         col.addView(tv(L.t("Stima indicativa, basata su ricerche generali sull'uso dei social. Non è una diagnosi."), 12f, Color.parseColor("#9A93D6"), false), lp(10))
 
+        col.addView(tv(L.t("Come cambierà il tuo cervello"), 20f, Color.WHITE, true), lp(26))
+        col.addView(BrainTimeline(this), lp(8))
         col.addView(tv(L.t("Cosa succede col tempo"), 20f, Color.WHITE, true), lp(26))
         val steps = arrayOf(
             arrayOf("7", "Una settimana", "Cala la voglia di controllare il telefono senza motivo."),
@@ -1251,5 +1274,373 @@ class WeekActivity : Activity() {
         val cb = Kit.button(this, L.t("Chiudi"), Kit.Style.OUTLINE) { finish() }
         col.addView(cb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(10) })
         setContentView(sv)
+    }
+}
+
+/** Animazione: come cambia il cervello dopo 1 settimana, 1 mese, 3 e 6 mesi (stesso modello dell'app). */
+class BrainTimeline(private val ctx: Context) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val fb = artFont(ctx, true)
+    private val fm = artFont(ctx, false)
+    private val days = intArrayOf(0, 7, 30, 90, 180)
+    private val t0 = SystemClock.uptimeMillis()
+    private var shift = 0L
+    private val stepMs = 3200L
+
+    private fun lv(phase: Int, i: Int): Float = if (phase <= 0) 0f else Brain.p(days[phase], i)
+
+    private fun tick(i: Int): String = when (i) {
+        0 -> L.t("Oggi")
+        1 -> L.t("1 sett.")
+        2 -> L.t("1 mese")
+        3 -> L.t("3 mesi")
+        else -> L.t("6 mesi")
+    }
+
+    private fun caption(i: Int): String = when (i) {
+        0 -> L.t("Il punto di partenza: i feed tengono sotto pressione attenzione e umore.")
+        1 -> L.t("Dopo 1 settimana: sonno e calma iniziano a rispondere.")
+        2 -> L.t("Dopo 1 mese: sonno e umore sono ben avviati, la motivazione risale.")
+        3 -> L.t("Dopo 3 mesi: concentrazione e memoria sono stabili. La differenza si sente.")
+        else -> L.t("Dopo 6 mesi: la noia è tornata a essere spazio per le idee.")
+    }
+
+    override fun onMeasure(w: Int, h: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(w), (440 * d).toInt())
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.action == MotionEvent.ACTION_UP) {
+            val w = width.toFloat()
+            val x0 = 28 * d
+            val x1 = w - 28 * d
+            val ty = height - 52 * d
+            if (e.y > ty - 28 * d) {
+                val k = Math.round(((e.x - x0) / (x1 - x0)).coerceIn(0f, 1f) * 4f)
+                shift = SystemClock.uptimeMillis() - t0 - k * stepMs
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        postInvalidateOnAnimation()
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val total = stepMs * 5 + 1800L
+        val tt = ((SystemClock.uptimeMillis() - t0 - shift) % total + total) % total
+        val pos = Math.min(tt.toFloat() / stepMs, 4f)
+        val a = Math.min(pos.toInt(), 3)
+        val f = if (pos >= 4f) 1f else ease3(pos - a)
+        val cur = if (pos >= 4f) 4 else if (f > 0.5f) a + 1 else a
+        val al = FloatArray(6)
+        val cur6 = FloatArray(6)
+        for (i in 0 until 6) {
+            val v = lv(a, i) + (lv(Math.min(a + 1, 4), i) - lv(a, i)) * f
+            cur6[i] = v
+            al[i] = if (v > 0.02f) 0.3f + 0.7f * v else 0f
+        }
+        val box = RectF(10 * d, 6 * d, w - 10 * d, 226 * d)
+        pt.shader = RadialGradient(w / 2f, 116 * d, w * 0.5f, Color.argb(90, 140, 120, 255), Color.argb(0, 140, 120, 255), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, 240 * d, pt)
+        pt.shader = null
+        val avg = cur6.average().toFloat()
+        BrainImg.draw(cv, ctx, pt, box, al, Brain.start(ctx) * 0.5f + avg * 0.5f)
+        // indicatori: una barra per settore
+        pt.textAlign = Paint.Align.LEFT
+        for (i in 0 until 6) {
+            val col = i % 2
+            val row = i / 2
+            val x = if (col == 0) 18f * d else w / 2f + 6f * d
+            val y = (240f + row * 30f) * d
+            val c = Color.parseColor(Brain.parts[i][2])
+            val bw = w / 2f - 30 * d
+            pt.color = Color.argb(50, 255, 255, 255)
+            cv.drawRoundRect(RectF(x, y + 12 * d, x + bw, y + 18 * d), 3 * d, 3 * d, pt)
+            pt.color = c
+            cv.drawRoundRect(RectF(x, y + 12 * d, x + bw * cur6[i].coerceIn(0.02f, 1f), y + 18 * d), 3 * d, 3 * d, pt)
+            pt.typeface = fm
+            pt.textSize = 11.5f * d
+            pt.color = Color.WHITE
+            cv.drawText(L.t(Brain.parts[i][0]), x, y + 8 * d, pt)
+            pt.textAlign = Paint.Align.RIGHT
+            pt.typeface = fb
+            cv.drawText((cur6[i] * 100).toInt().toString() + "%", x + bw, y + 8 * d, pt)
+            pt.textAlign = Paint.Align.LEFT
+        }
+        // linea del tempo
+        val x0 = 28 * d
+        val x1 = w - 28 * d
+        val ty = h - 52 * d
+        pt.color = Color.argb(70, 255, 255, 255)
+        cv.drawRoundRect(RectF(x0, ty - 3 * d, x1, ty + 3 * d), 3 * d, 3 * d, pt)
+        pt.shader = LinearGradient(x0, 0f, x1, 0f, Color.parseColor("#FFE27A"), Color.parseColor("#FF8A1F"), Shader.TileMode.CLAMP)
+        val px = x0 + (x1 - x0) * pos / 4f
+        cv.drawRoundRect(RectF(x0, ty - 3 * d, px, ty + 3 * d), 3 * d, 3 * d, pt)
+        pt.shader = null
+        pt.textAlign = Paint.Align.CENTER
+        for (i in 0..4) {
+            val x = x0 + (x1 - x0) * i / 4f
+            val on = pos >= i - 0.01f
+            pt.color = if (on) Color.parseColor("#FFE27A") else Color.argb(120, 255, 255, 255)
+            cv.drawCircle(x, ty, if (i == cur) 8 * d else 5 * d, pt)
+            pt.typeface = if (i == cur) fb else fm
+            pt.textSize = 12f * d
+            cv.drawText(tick(i), x, ty + 24 * d, pt)
+        }
+        pt.typeface = fm
+        pt.textSize = 14f * d
+        pt.color = Color.parseColor("#FFE27A")
+        val cap = caption(cur)
+        val words = cap.split(" ")
+        var line = ""
+        var y = ty - 28 * d
+        val lines = ArrayList<String>()
+        for (wd in words) {
+            val t2 = if (line.isEmpty()) wd else "$line $wd"
+            if (pt.measureText(t2) > w - 40 * d && line.isNotEmpty()) {
+                lines.add(line)
+                line = wd
+            } else line = t2
+        }
+        lines.add(line)
+        y = ty - 30 * d - (lines.size - 1) * 18 * d
+        for (ln in lines) {
+            cv.drawText(ln, w / 2f, y, pt)
+            y += 18 * d
+        }
+        pt.textAlign = Paint.Align.LEFT
+        postInvalidateOnAnimation()
+    }
+}
+
+/** Presentazione: cosa fanno i feed, cosa cambia con Argina, come cambia il cervello, perche' serve il permesso. */
+class IntroActivity : Activity() {
+    private lateinit var holder: FrameLayout
+    private lateinit var next: TextView
+    private lateinit var dots: LinearLayout
+    private var page = 0
+    private var only = false
+    private val total = 5
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L.wrap(newBase))
+    }
+
+    private fun dp(v: Int) = Kit.dp(this, v)
+
+    private fun tv(s: String, sp: Float, color: Int, bold: Boolean): TextView {
+        val t = Kit.label(this, s, sp, color, bold)
+        t.gravity = Gravity.CENTER
+        return t
+    }
+
+    private fun lp(top: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(top) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        L.init(this)
+        window.statusBarColor = Color.parseColor("#1B1740")
+        window.navigationBarColor = Color.parseColor("#2A2570")
+        only = intent.getBooleanExtra("only", false)
+        val root = FrameLayout(this)
+        root.background = SoftBg(Color.parseColor("#1B1740"), Color.parseColor("#2A2570"), Color.parseColor("#3B2F8F"), Color.argb(90, 130, 100, 255), Color.argb(60, 255, 120, 180))
+        root.fitsSystemWindows = true
+        holder = FrameLayout(this)
+        root.addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.bottomMargin = dp(120) })
+        val bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.VERTICAL
+        bottom.gravity = Gravity.CENTER_HORIZONTAL
+        bottom.setPadding(dp(22), 0, dp(22), dp(18))
+        dots = LinearLayout(this)
+        dots.gravity = Gravity.CENTER
+        bottom.addView(dots, lp(0))
+        next = Kit.button(this, "", Kit.Style.PRIMARY) { go() }
+        bottom.addView(next, lp(12))
+        val skip = tv(L.t("Salta"), 14f, Color.parseColor("#C9C2FF"), true)
+        skip.setPadding(0, dp(12), 0, dp(4))
+        skip.setOnClickListener { finishIntro() }
+        bottom.addView(skip, lp(0))
+        root.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        setContentView(root)
+        if (only) page = 3
+        show(false)
+    }
+
+    private fun finishIntro() {
+        Store.setB(this, "intro_seen", true)
+        finish()
+    }
+
+    private fun go() {
+        if (only || page >= total - 1) {
+            finishIntro()
+            return
+        }
+        page++
+        show(true)
+    }
+
+    override fun onBackPressed() {
+        if (!only && page > 0) {
+            page--
+            show(true)
+        } else finishIntro()
+    }
+
+    private fun bullets(col: LinearLayout, items: Array<String>, mark: String, color: Int) {
+        for (s in items) {
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.setPadding(dp(14), dp(11), dp(14), dp(11))
+            val g = android.graphics.drawable.GradientDrawable()
+            g.cornerRadius = dp(16).toFloat()
+            g.setColor(Color.argb(38, 255, 255, 255))
+            r.background = g
+            r.addView(tv(mark, 18f, color, true), LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val t = Kit.label(this, s, 14.5f, Color.WHITE, false)
+            r.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            col.addView(r, lp(8))
+        }
+    }
+
+    private fun pose(col: LinearLayout, name: String, size: Int) {
+        ArtPack.get(this, "pose_" + name + "_01")?.let { bmp ->
+            val iv = ImageView(this)
+            iv.setImageBitmap(bmp)
+            iv.adjustViewBounds = true
+            col.addView(iv, LinearLayout.LayoutParams(dp(size), dp(size)).also { it.gravity = Gravity.CENTER_HORIZONTAL; it.topMargin = dp(6) })
+        }
+    }
+
+    private fun build(i: Int): View {
+        val sv = ScrollView(this)
+        sv.isVerticalScrollBarEnabled = false
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(22), dp(24), dp(22), dp(10))
+        sv.addView(col)
+        when (i) {
+            0 -> {
+                col.addView(tv(L.t("Quanto tempo ti rubano?"), 28f, Color.WHITE, true), lp(0))
+                pose(col, "think", 190)
+                col.addView(tv(L.t("Feed infiniti, Shorts e Reels sono fatti per non farti smettere."), 16f, Color.parseColor("#E5E1FF"), false), lp(6))
+                col.addView(tv(L.t("Se ne perdi 2 ore al giorno, in un anno sono più di 30 giorni interi."), 18f, Color.parseColor("#FFE27A"), true), lp(18))
+                col.addView(tv(L.t("Giorni che non tornano. Argina serve a riprenderli."), 15f, Color.parseColor("#C9C2FF"), false), lp(14))
+            }
+            1 -> {
+                col.addView(tv(L.t("Cosa può fare lo scroll continuo"), 26f, Color.WHITE, true), lp(0))
+                col.addView(tv(L.t("L'uso eccessivo è spesso legato a questi effetti:"), 14f, Color.parseColor("#C9C2FF"), false), lp(6))
+                bullets(col, arrayOf(
+                    L.t("Attenzione più corta: faticare a restare su una cosa sola."),
+                    L.t("Sonno peggiore, soprattutto se scrolli prima di dormire."),
+                    L.t("Umore: confronti continui con vite che sembrano perfette."),
+                    L.t("Tempo che sparisce senza che te ne accorga."),
+                    L.t("Meno pazienza: le cose lente sembrano noiose.")
+                ), "✕", Color.parseColor("#FF8FB1"))
+            }
+            2 -> {
+                col.addView(tv(L.t("Cosa cambia con Argina"), 26f, Color.WHITE, true), lp(0))
+                pose(col, "celebrate", 150)
+                bullets(col, arrayOf(
+                    L.t("Blocca Shorts, Reels e feed infiniti. I tuoi video restano liberi."),
+                    L.t("Ti mostra il tempo che riconquisti, senza numeri inventati."),
+                    L.t("Il cervello recupera zona dopo zona, e lo vedi."),
+                    L.t("Serie, obiettivi del giorno e premi per restare costante."),
+                    L.t("Una giornata storta non cancella i tuoi progressi.")
+                ), "✓", Color.parseColor("#2BD9A0"))
+            }
+            3 -> {
+                col.addView(tv(L.t("Come cambierà il tuo cervello"), 26f, Color.WHITE, true), lp(0))
+                col.addView(BrainTimeline(this), lp(8))
+                col.addView(tv(L.t("Esempio indicativo di come Argina misura i tuoi progressi. Non è una diagnosi."), 12f, Color.parseColor("#9A93D6"), false), lp(4))
+            }
+            else -> {
+                col.addView(tv(L.t("Per misurare il tempo vero"), 26f, Color.WHITE, true), lp(0))
+                pose(col, "key", 170)
+                bullets(col, arrayOf(
+                    L.t("Argina legge solo quanto tempo passi nelle app, non cosa guardi."),
+                    L.t("I dati restano sul tuo telefono."),
+                    L.t("Il permesso è facoltativo, ma rende tempo risparmiato e cervello precisi."),
+                    L.t("Lo attivi dalla Home quando vuoi.")
+                ), "•", Color.parseColor("#FFE27A"))
+            }
+        }
+        return sv
+    }
+
+    private fun show(anim: Boolean) {
+        val v = build(page)
+        val old = if (holder.childCount > 0) holder.getChildAt(0) else null
+        holder.addView(v)
+        if (anim) {
+            v.alpha = 0f
+            v.translationX = dp(40).toFloat()
+            v.animate().alpha(1f).translationX(0f).setDuration(260).start()
+            old?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction { holder.removeView(old) }?.start()
+        } else old?.let { holder.removeView(it) }
+        next.text = if (only) L.t("Chiudi") else if (page >= total - 1) L.t("Inizia") else L.t("Avanti")
+        dots.removeAllViews()
+        if (!only) for (k in 0 until total) {
+            val dv = View(this)
+            val g = android.graphics.drawable.GradientDrawable()
+            g.shape = android.graphics.drawable.GradientDrawable.OVAL
+            g.setColor(if (k == page) Color.parseColor("#FFE27A") else Color.argb(90, 255, 255, 255))
+            dv.background = g
+            dots.addView(dv, LinearLayout.LayoutParams(dp(if (k == page) 10 else 7), dp(if (k == page) 10 else 7)).also { it.setMargins(dp(4), 0, dp(4), 0) })
+        }
+    }
+}
+
+/** Collezione di Argi: ogni traguardo sblocca una posa e un titolo. */
+object Keepsakes {
+    class Item(val pose: String, val title: String, val how: String, val done: Boolean)
+
+    fun items(c: Context): List<Item> {
+        val best = Streak.best(c)
+        val md = try {
+            Brain.model(c).average()
+        } catch (e: Exception) {
+            0.0
+        }
+        return listOf(
+            Item("wave", L.t("Nuovo arrivato"), L.t("Installa Argina"), true),
+            Item("thumb", L.t("Primo giorno"), L.t("Fai 1 giorno senza feed"), best >= 1),
+            Item("flame", L.t("In fiamme"), L.t("Serie di 5 giorni"), best >= 5),
+            Item("climb", L.t("Scalatore"), L.t("Serie di 7 giorni"), best >= 7),
+            Item("gold", L.t("Una cosa seria"), L.t("Serie di 14 giorni"), best >= 14),
+            Item("crown", L.t("Custode del tempo"), L.t("Serie di 30 giorni"), best >= 30),
+            Item("notebook", L.t("Scrittore"), L.t("Scrivi 7 pagine nel quaderno"), Diary.count(c) >= 7),
+            Item("hourglass", L.t("Dieci ore tue"), L.t("Riconquista 10 ore"), Stats.minutesTotal(c) >= 600),
+            Item("trophy", L.t("Settimana d'oro"), L.t("5 giorni puliti in una settimana"), Store.l(c, "wk_rew", -1L) >= 0L),
+            Item("medal", L.t("Veterano"), L.t("Raggiungi il livello 5"), Game.level(c) >= 5),
+            Item("brain", L.t("Mente lucida"), L.t("Cervello recuperato al 50%"), md >= 0.5)
+        )
+    }
+
+    fun title(c: Context): String {
+        val l = items(c).filter { it.done }
+        return if (l.isEmpty()) L.t("Nuovo arrivato") else l.last().title
+    }
+
+    /** Nuovo ricordo sbloccato dall'ultima volta: restituisce il titolo, una sola volta. */
+    fun fresh(c: Context): String? {
+        val l = items(c).filter { it.done }
+        val seen = Store.i(c, "col_seen", 0)
+        if (seen == 0) {
+            Store.setI(c, "col_seen", l.size)
+            return null
+        }
+        if (l.size > seen) {
+            Store.setI(c, "col_seen", l.size)
+            return l.last().title
+        }
+        return null
     }
 }

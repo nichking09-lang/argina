@@ -238,6 +238,10 @@ object Widgets {
         clip.addRoundRect(box, rr, rr, Path.Direction.CW)
         cv.clipPath(clip)
         val dd = ctx.resources.displayMetrics.density
+        p.shader = null
+        p.color = cols[1]
+        p.alpha = 255
+        cv.drawRect(box, p)
         p.shader = LinearGradient(0f, 0f, w * 0.7f, h.toFloat(), cols[0], cols[1], Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         // luci morbide: una calda in alto a sinistra, una scura in basso a destra
@@ -296,8 +300,9 @@ object Widgets {
         // testo: solo il tempo risparmiato
         val white = Color.WHITE
         val soft = Color.argb(225, 255, 255, 255)
-        val big = Stats.hours(Stats.minutesToday(ctx))
-        val cap = L.t("tempo risparmiato oggi")
+        val wasted = if (slipped && Usage.granted(ctx)) Usage.minutesOn(ctx, java.time.LocalDate.now().toEpochDay()) else 0
+        val big = if (slipped && wasted > 0) Stats.hours(wasted) else Stats.hours(Stats.minutesToday(ctx))
+        val cap = if (slipped && wasted > 0) L.t("buttati a scrollare oggi") else if (slipped) L.t("risparmiato, ma oggi c'è stato uno sblocco") else L.t("risparmiati oggi perché non scrolli")
         val x0 = w * (if (wide) 0.06f else 0.08f)
         val mw = w * (if (wide) 0.5f else 0.84f)
         fit(ctx, cv, big, x0, h * 0.86f, mw, h * (if (wide) 0.26f else 0.17f), white, false, true)

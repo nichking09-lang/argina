@@ -7,14 +7,16 @@ plugins {
 // se mancano, si usano valori di PROVA che non possono incassare nulla.
 fun env(name: String, fallback: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: fallback
 
-val admobAppId = env("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
-val admobRewarded = env("ADMOB_REWARDED_ID", "ca-app-pub-3940256099942544/5224354917")
+// Versione di PROVA con tutto sbloccato: mostra abbonamento e annunci (solo di prova) ma non limita niente.
+val unlimited = env("MURO_UNLIMITED", "false") == "true"
+val admobAppId = if (unlimited) "ca-app-pub-3940256099942544~3347511713" else env("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
+val admobRewarded = if (unlimited) "ca-app-pub-3940256099942544/5224354917" else env("ADMOB_REWARDED_ID", "ca-app-pub-3940256099942544/5224354917")
 val privacyUrl = env("MURO_PRIVACY_URL", "https://example.com/privacy")
 val termsUrl = env("MURO_TERMS_URL", "https://example.com/terms")
 val supportMail = env("MURO_SUPPORT_EMAIL", "support@example.com")
 val skuMonthly = env("MURO_SKU_MONTHLY", "pro_monthly")
 val skuYearly = env("MURO_SKU_YEARLY", "pro_yearly")
-val monetization = env("MURO_MONETIZATION", "false") == "true"
+val monetization = unlimited || env("MURO_MONETIZATION", "false") == "true"
 val keystorePath = System.getenv("MURO_STORE_FILE")?.takeIf { it.isNotBlank() }
 
 android {
@@ -26,10 +28,11 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = env("VERSION_CODE", "1").toInt()
-        versionName = env("VERSION_NAME", "1.0.0")
+        versionName = env("VERSION_NAME", "1.0.0") + (if (unlimited) "-prova" else "")
         manifestPlaceholders["admobAppId"] = admobAppId
         buildConfigField("String", "ADMOB_REWARDED", "\"$admobRewarded\"")
         buildConfigField("boolean", "MONETIZATION", monetization.toString())
+        buildConfigField("boolean", "UNLIMITED", unlimited.toString())
         buildConfigField("String", "PRIVACY_URL", "\"$privacyUrl\"")
         buildConfigField("String", "TERMS_URL", "\"$termsUrl\"")
         buildConfigField("String", "SUPPORT_MAIL", "\"$supportMail\"")
