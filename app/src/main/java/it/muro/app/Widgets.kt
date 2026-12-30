@@ -252,7 +252,7 @@ object Widgets {
         // aloncino dietro Argi
         val gcx = if (wide) w * 0.78f else w * 0.5f
         val gcy = if (wide) h * 0.5f else h * 0.40f
-        p.shader = android.graphics.RadialGradient(gcx, gcy, Math.min(w, h) * 0.55f, Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        p.shader = android.graphics.RadialGradient(gcx, gcy, Math.min(w, h) * 0.55f, Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
         cv.drawRect(box, p)
         p.shader = null
         // scintille fisse
@@ -281,7 +281,25 @@ object Widgets {
             // ombra a terra
             p.color = Color.argb(70, 10, 10, 50)
             cv.drawOval(RectF(x0 + pw * 0.2f, y0 + ph * 0.90f, x0 + pw * 0.8f, y0 + ph * 1.0f), p)
-            cv.drawBitmap(full, null, RectF(x0, y0, x0 + pw, y0 + ph), p)
+            val dst = RectF(x0, y0, x0 + pw, y0 + ph)
+            // disco scuro morbido dietro: stacca Argi dallo sfondo
+            val dcx = x0 + pw / 2f
+            val dcy = y0 + ph * 0.5f
+            p.shader = android.graphics.RadialGradient(dcx, dcy, ph * 0.62f, Color.argb(95, 8, 10, 50), Color.argb(0, 8, 10, 50), Shader.TileMode.CLAMP)
+            cv.drawCircle(dcx, dcy, ph * 0.62f, p)
+            p.shader = null
+            // contorno bianco "adesivo" intorno ad Argi + ombra: sempre ben visibile
+            val wp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            wp.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))
+            val ro = 3.2f * dd
+            for (k in 0 until 16) {
+                val ang = k * Math.PI * 2.0 / 16.0
+                val ox = (Math.cos(ang) * ro).toFloat()
+                val oy = (Math.sin(ang) * ro).toFloat()
+                cv.drawBitmap(full, null, RectF(dst.left + ox, dst.top + oy, dst.right + ox, dst.bottom + oy), wp)
+            }
+            p.alpha = 255
+            cv.drawBitmap(full, null, dst, p)
         }
 
         // velo leggero per leggere il testo

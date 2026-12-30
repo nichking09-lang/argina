@@ -1181,7 +1181,7 @@ object Rituals {
         if (cl < 5 || Store.l(c, "wk_rew", -1L) == id) return 0
         Store.setL(c, "wk_rew", id)
         Game.earn(c, 20)
-        if (cl >= 7) Game.addShields(c, 1)
+        if (cl >= 7 || Level.get(c) == Level.STRICT) Game.addShields(c, 1)
         return 20
     }
 
@@ -1307,7 +1307,7 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
     }
 
     override fun onMeasure(w: Int, h: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(w), (440 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (500 * d).toInt())
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -1315,7 +1315,7 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
             val w = width.toFloat()
             val x0 = 28 * d
             val x1 = w - 28 * d
-            val ty = height - 52 * d
+            val ty = height - 50 * d
             if (e.y > ty - 28 * d) {
                 val k = Math.round(((e.x - x0) / (x1 - x0)).coerceIn(0f, 1f) * 4f)
                 shift = SystemClock.uptimeMillis() - t0 - k * stepMs
@@ -1346,12 +1346,36 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
             cur6[i] = v
             al[i] = if (v > 0.02f) 0.3f + 0.7f * v else 0f
         }
-        val box = RectF(10 * d, 6 * d, w - 10 * d, 226 * d)
-        pt.shader = RadialGradient(w / 2f, 116 * d, w * 0.5f, Color.argb(90, 140, 120, 255), Color.argb(0, 140, 120, 255), Shader.TileMode.CLAMP)
+        val sec = tt / 1000f
+        val breath = 1f + 0.018f * Math.sin(sec * 2.4).toFloat()
+        // impulso a ogni cambio di tappa: lampo e piccolo "zoom"
+        val phaseFrac = if (pos >= 4f) 1f else pos - a
+        val kick = if (phaseFrac > 0.35f && phaseFrac < 0.75f) Math.sin((phaseFrac - 0.35f) / 0.4f * Math.PI).toFloat() else 0f
+        val box0 = RectF(10 * d, 6 * d, w - 10 * d, 226 * d)
+        val sc = breath + 0.035f * kick
+        val box = RectF(box0.centerX() - box0.width() / 2f * sc, box0.centerY() - box0.height() / 2f * sc, box0.centerX() + box0.width() / 2f * sc, box0.centerY() + box0.height() / 2f * sc)
+        val glowA = (90 + 90 * kick + 25 * Math.sin(sec * 3.0).toFloat()).toInt().coerceIn(0, 255)
+        pt.shader = RadialGradient(w / 2f, 116 * d, w * (0.5f + 0.12f * kick), Color.argb(glowA, 150, 130, 255), Color.argb(0, 150, 130, 255), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, 240 * d, pt)
         pt.shader = null
+        // anello luminoso che si espande a ogni tappa
+        if (kick > 0f) {
+            pt.style = Paint.Style.STROKE
+            pt.strokeWidth = 3f * d
+            pt.color = Color.argb((160 * (1f - phaseFrac)).toInt().coerceIn(0, 255), 255, 226, 122)
+            cv.drawCircle(w / 2f, 116 * d, (60 + 150 * phaseFrac) * d, pt)
+            pt.style = Paint.Style.FILL
+        }
         val avg = cur6.average().toFloat()
         BrainImg.draw(cv, ctx, pt, box, al, Brain.start(ctx) * 0.5f + avg * 0.5f)
+        // scintille che salgono mentre il cervello guarisce
+        for (k in 0 until 14) {
+            val sp = (sec * 0.35f + k * 0.137f) % 1f
+            val sx = w / 2f + Math.sin((k * 2.1 + sec * 0.8)).toFloat() * w * 0.30f
+            val sy = (226f - 210f * sp) * d
+            pt.color = Color.argb((190 * Math.sin(sp * Math.PI).toFloat() * (0.35f + 0.65f * avg)).toInt().coerceIn(0, 255), 255, 240, 170)
+            cv.drawCircle(sx, sy, (1.4f + (k % 3)) * d, pt)
+        }
         // indicatori: una barra per settore
         pt.textAlign = Paint.Align.LEFT
         for (i in 0 until 6) {
@@ -1377,7 +1401,7 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
         // linea del tempo
         val x0 = 28 * d
         val x1 = w - 28 * d
-        val ty = h - 52 * d
+        val ty = h - 50 * d
         pt.color = Color.argb(70, 255, 255, 255)
         cv.drawRoundRect(RectF(x0, ty - 3 * d, x1, ty + 3 * d), 3 * d, 3 * d, pt)
         pt.shader = LinearGradient(x0, 0f, x1, 0f, Color.parseColor("#FFE27A"), Color.parseColor("#FF8A1F"), Shader.TileMode.CLAMP)
@@ -1397,10 +1421,10 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
         pt.typeface = fm
         pt.textSize = 14f * d
         pt.color = Color.parseColor("#FFE27A")
+        pt.alpha = (255 * (0.55f + 0.45f * Math.min(1f, Math.abs(phaseFrac - 0.5f) * 2f + 0.2f))).toInt().coerceIn(0, 255)
         val cap = caption(cur)
         val words = cap.split(" ")
         var line = ""
-        var y = ty - 28 * d
         val lines = ArrayList<String>()
         for (wd in words) {
             val t2 = if (line.isEmpty()) wd else "$line $wd"
@@ -1410,11 +1434,13 @@ class BrainTimeline(private val ctx: Context) : View(ctx) {
             } else line = t2
         }
         lines.add(line)
-        y = ty - 30 * d - (lines.size - 1) * 18 * d
+        // spazio riservato sotto le barre: nessuna sovrapposizione
+        var y = 346 * d
         for (ln in lines) {
             cv.drawText(ln, w / 2f, y, pt)
-            y += 18 * d
+            y += 19 * d
         }
+        pt.alpha = 255
         pt.textAlign = Paint.Align.LEFT
         postInvalidateOnAnimation()
     }
@@ -1570,6 +1596,18 @@ class IntroActivity : Activity() {
                     L.t("Il permesso è facoltativo, ma rende tempo risparmiato e cervello precisi."),
                     L.t("Lo attivi dalla Home quando vuoi.")
                 ), "•", Color.parseColor("#FFE27A"))
+                col.addView(tv(L.t("Scegli la tua modalità"), 20f, Color.WHITE, true), lp(22))
+                col.addView(tv(L.t("Più è severa, più guadagni. Puoi cambiarla dalle impostazioni."), 13f, Color.parseColor("#C9C2FF"), false), lp(4))
+                val mn = arrayOf(L.t("Strict"), L.t("Media"), L.t("Easy"))
+                val md = arrayOf(L.t("Recupero 10 min · punti ×1,5 · più premi"), L.t("Recupero 20 min · punti normali"), L.t("Recupero 30 min · punti ×0,5"))
+                val btns = ArrayList<TextView>()
+                for (k in 0..2) {
+                    val b = Kit.button(this, mn[k] + " · " + md[k], if (Level.get(this) == k) Kit.Style.PRIMARY else Kit.Style.OUTLINE) {
+                        Level.set(this, k, true)
+                        show(false)
+                    }
+                    col.addView(b, lp(8))
+                }
             }
         }
         return sv

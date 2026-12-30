@@ -70,7 +70,7 @@ object Game {
 
     /** Guadagna punti (doppi con Pro). */
     fun earn(c: Context, n: Int) {
-        val k = n * mult(c)
+        val k = Math.max(1, Math.round(n * mult(c) * Level.pointsF(c)))
         Store.setL(c, "g_pts", pts(c) + k.toLong())
         Store.setL(c, "g_xp", xp(c) + k.toLong())
     }

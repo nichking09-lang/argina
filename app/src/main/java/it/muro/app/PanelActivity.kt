@@ -218,11 +218,11 @@ class PanelActivity : Activity() {
 
     private fun buildTabs() {
         navRow.removeAllViews()
-        val names = arrayOf(L.t("Oggi"), L.t("Cammino"), L.t("Missioni"), L.t("Blocchi"), L.t("Impostazioni"))
-        val tops = arrayOf("#9FD4FF", "#A9E6A0", "#FFD39A", "#9BEBD0", "#C6B8FF")
-        val mids = arrayOf("#D6ECFF", "#DDF6D3", "#FFEBCB", "#D9F7EC", "#E8E2FF")
-        val bots = arrayOf("#FFF1DC", "#E6F7FF", "#FFE3EC", "#E3F2FF", "#FFE8F4")
-        val blobs = arrayOf("#66B7FF", "#6FD36B", "#FFB04A", "#3FD3A6", "#9D86FF")
+        val names = arrayOf(L.t("Oggi"), L.t("Cammino"), L.t("Missioni"), L.t("Blocchi"), L.t("Io"), L.t("Impostazioni"))
+        val tops = arrayOf("#9FD4FF", "#A9E6A0", "#FFD39A", "#9BEBD0", "#FFC2D9", "#C6B8FF")
+        val mids = arrayOf("#D6ECFF", "#DDF6D3", "#FFEBCB", "#D9F7EC", "#FFE3EE", "#E8E2FF")
+        val bots = arrayOf("#FFF1DC", "#E6F7FF", "#FFE3EC", "#E3F2FF", "#FFF1DC", "#FFE8F4")
+        val blobs = arrayOf("#66B7FF", "#6FD36B", "#FFB04A", "#3FD3A6", "#FF7FB0", "#9D86FF")
         val ti = Math.min(tab, tops.size - 1)
         val bc = Color.parseColor(blobs[ti])
         rootV.background = SoftBg(Color.parseColor(tops[ti]), Color.parseColor(mids[ti]), Color.parseColor(bots[ti]), Color.argb(110, Color.red(bc), Color.green(bc), Color.blue(bc)), Color.argb(80, 255, 150, 190))
@@ -232,6 +232,7 @@ class PanelActivity : Activity() {
                 1 -> IconView(this, Ic.STAR, Kit.gold, Color.parseColor("#4A3500"))
                 2 -> IconView(this, Ic.TARGET, Kit.red, Color.WHITE)
                 3 -> IconView(this, Ic.LOCK, Kit.gold, Color.parseColor("#4A3500"))
+                4 -> IconView(this, Ic.SHIELD, Kit.mint, Color.parseColor("#06463A"))
                 else -> IconView(this, Ic.DOTS, Kit.blue, Color.WHITE)
             }
             val box = android.widget.FrameLayout(this)
@@ -512,7 +513,7 @@ class PanelActivity : Activity() {
         return c
     }
 
-    private fun card(title: String, sub: String, g: Gate?): LinearLayout {
+    private fun card(title: String, sub: String, g: Gate?, art: String? = null): LinearLayout {
         val c = plainCard()
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
@@ -536,6 +537,14 @@ class PanelActivity : Activity() {
             val r = RingView(this)
             top.addView(r, LinearLayout.LayoutParams(dp(78), dp(78)))
             rings.add(Pair(r, g))
+        }
+        if (g == null && art != null) {
+            ArtPack.get(this, "pose_" + art + "_01")?.let { b ->
+                val iv = ImageView(this)
+                iv.setImageBitmap(b)
+                iv.adjustViewBounds = true
+                top.addView(iv, LinearLayout.LayoutParams(dp(62), dp(62)))
+            }
         }
         c.addView(top)
         return c
@@ -616,6 +625,7 @@ class PanelActivity : Activity() {
             1 -> buildCammino()
             2 -> buildMissions()
             3 -> buildBlocksTab()
+            4 -> buildMe()
             else -> buildSettings()
         }
     }
@@ -746,6 +756,43 @@ class PanelActivity : Activity() {
 
     // ---------- home: serie e percorso ----------
 
+    /** Scheda "Io": percorso, settimana, quaderno, collezione. Tiene la Home corta. */
+    private fun buildMe() {
+        val n = Streak.current(this)
+        val fire = n >= 5
+        val hd = card(L.t("Il tuo percorso"), L.f("Titolo: %s", Keepsakes.title(this)) + "  ·  " + L.f("Serie di %d giorni", n), null, "crown")
+        hd.addView(btn(L.t("Condividi i tuoi progressi")) { ShareCard.choose(this) })
+        val wk = card(L.t("La tua settimana"), L.f("%d giorni puliti su 7", Rituals.weekClean(this)), null, "trophy")
+        wk.addView(btn(L.t("Guarda"), primary = true) { startActivity(Intent(this, WeekActivity::class.java)) })
+        val wr = plainCard(6)
+        wr.addView(weekRow(n, fire))
+        val nb = card(L.t("Il tuo quaderno"), if (Diary.has(this, java.time.LocalDate.now().toEpochDay())) L.t("Oggi hai già scritto. Bravo.") else L.t("Cosa farai oggi invece di scrollare? Scrivilo: vale 15 punti."), null)
+        nb.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
+        val th = plainCard(10)
+        th.addView(text(Thoughts.today(this), 15f, fg, true))
+        if (!Thoughts.read(this)) {
+            th.addView(btn(L.t("Letto · +5 punti"), primary = true) {
+                if (Thoughts.claim(this)) {
+                    toast(L.t("+5 punti"))
+                    refreshNow()
+                }
+            }.also { it.layoutParams = lp(10) })
+        } else {
+            th.addView(text(L.t("Letto. Torna domani per il prossimo."), 12.5f, Kit.mint, true).also { it.setPadding(0, dp(8), 0, 0) })
+        }
+
+        val wc = plainCard(6)
+        wc.addView(weekRow(n, fire))
+
+        if (Store.b(this, "bl_set") && Stats.baseline(this) >= 30 && true) {
+            val bm = Stats.baseline(this)
+            val bc = card(L.t("Il tuo punto di partenza"), L.f("Prima di Argina i feed ti prendevano circa %s al giorno. In un anno sono %d giorni interi.", Stats.hours(bm), Math.max(1, bm * 365 / 1440)), null, "hourglass")
+        }
+        val bt = card(L.t("Come cambierà il tuo cervello"), L.t("1 settimana, 1 mese, 3 mesi: guarda l'evoluzione."), null, "brain")
+        bt.addView(btn(L.t("Guarda l'animazione")) { startActivity(Intent(this, IntroActivity::class.java).putExtra("only", true)) })
+        buildCollection()
+    }
+
     private fun buildHome() {
         val n = Streak.current(this)
         val fire = n >= 5
@@ -775,15 +822,6 @@ class PanelActivity : Activity() {
             dyn.addView(wq)
         }
         Keepsakes.fresh(this)?.let { toast(L.f("Nuovo ricordo sbloccato: %s", it)) }
-        if (Store.b(this, "bl_set") && Stats.baseline(this) >= 30 && !Store.b(this, "base_card_seen")) {
-            val bm = Stats.baseline(this)
-            val bc = card(L.t("Il tuo punto di partenza"), L.f("Prima di Argina i feed ti prendevano circa %s al giorno. In un anno sono %d giorni interi.", Stats.hours(bm), Math.max(1, bm * 365 / 1440)), null)
-            bc.addView(btn(L.t("Ho capito, ora cambio")) {
-                Store.setB(this, "base_card_seen", true)
-                lastSig = ""
-                refresh()
-            })
-        }
         if (!Usage.granted(this)) {
             val uc = card(L.t("Misura il tempo vero"), L.t("Con l'accesso ai dati di utilizzo Argina legge dal telefono quanto usavi feed e video prima e quanto li usi adesso. Il tempo risparmiato e il cervello diventano precisi. Resta tutto sul telefono."), null)
             uc.addView(btn(L.t("Attiva"), primary = true) {
@@ -850,7 +888,7 @@ class PanelActivity : Activity() {
             Stats.daysSinceInstall(this) >= 3 && Streak.current(this) >= 3 &&
             Store.l(this, "st_dirty", -1L) != today() && today() - Store.l(this, "promo_last", -100L) >= 5L
         ) {
-            val pc = card(L.t("Argina Pro"), L.t("Niente pubblicità, punti doppi e uno scudo ogni settimana. Sostieni Argina e vai ancora più lontano."), null)
+            val pc = card(L.t("Argina Pro"), L.t("Niente pubblicità, punti doppi e uno scudo ogni settimana. Sostieni Argina e vai ancora più lontano."), null, "gift")
             pc.addView(btn(L.t("Scopri Pro"), primary = true) { Monetization.buyPro(this) { } })
             pc.addView(btn(L.t("Più tardi")) {
                 Store.setL(this, "promo_last", today())
@@ -862,7 +900,7 @@ class PanelActivity : Activity() {
             val gi = Rituals.goalIdx(this)
             if (gi == 5 && Diary.has(this, java.time.LocalDate.now().toEpochDay())) Rituals.complete(this)
             val gdone = Rituals.goalDone(this)
-            val gc = card(if (gdone) L.t("Obiettivo di oggi: fatto") else L.t("Obiettivo del giorno"), Rituals.goalText(gi), null)
+            val gc = card(if (gdone) L.t("Obiettivo di oggi: fatto") else L.t("Obiettivo del giorno"), Rituals.goalText(gi), null, if (gdone) "thumb" else "calendar")
             if (!gdone) {
                 if (gi == 5) {
                     gc.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
@@ -877,7 +915,7 @@ class PanelActivity : Activity() {
             }
         }
         if (Rituals.isWeekDay() && Gates.armed(this)) {
-            val wc = card(L.t("La tua settimana è pronta"), L.t("Guarda quanti giorni puliti hai fatto e quanto tempo hai riconquistato."), null)
+            val wc = card(L.t("La tua settimana è pronta"), L.t("Guarda quanti giorni puliti hai fatto e quanto tempo hai riconquistato."), null, "trophy")
             wc.addView(btn(L.t("Guarda"), primary = true) { startActivity(Intent(this, WeekActivity::class.java)) })
         }
 
@@ -901,8 +939,6 @@ class PanelActivity : Activity() {
         ban.layoutParams = lp(12)
         dyn.addView(ban)
 
-        val nb = card(L.t("Il tuo quaderno"), if (Diary.has(this, java.time.LocalDate.now().toEpochDay())) L.t("Oggi hai già scritto. Bravo.") else L.t("Cosa farai oggi invece di scrollare? Scrivilo: vale 15 punti."), null)
-        nb.addView(btn(L.t("Apri il quaderno"), primary = true) { startActivity(Intent(this, NotebookActivity::class.java)) })
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
@@ -922,22 +958,6 @@ class PanelActivity : Activity() {
         tvMsg = bub
         row.addView(bub, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         dyn.addView(row)
-
-        val th = plainCard(10)
-        th.addView(text(Thoughts.today(this), 15f, fg, true))
-        if (!Thoughts.read(this)) {
-            th.addView(btn(L.t("Letto · +5 punti"), primary = true) {
-                if (Thoughts.claim(this)) {
-                    toast(L.t("+5 punti"))
-                    refreshNow()
-                }
-            }.also { it.layoutParams = lp(10) })
-        } else {
-            th.addView(text(L.t("Letto. Torna domani per il prossimo."), 12.5f, Kit.mint, true).also { it.setPadding(0, dp(8), 0, 0) })
-        }
-
-        val wc = plainCard(6)
-        wc.addView(weekRow(n, fire))
 
         val nxS = Streak.steps.firstOrNull { n < it }
         if (nxS != null) {
@@ -1389,7 +1409,6 @@ class PanelActivity : Activity() {
         dyn.addView(hd)
 
         buildChest()
-        buildCollection()
 
         val c = card(L.t("Missioni di oggi"), "", null)
         val list = missions()
@@ -1417,7 +1436,7 @@ class PanelActivity : Activity() {
     private fun buildCollection() {
         val items = Keepsakes.items(this)
         val got = items.count { it.done }
-        val cc = card(L.t("La tua collezione"), L.f("Titolo: %s", Keepsakes.title(this)) + "  ·  " + L.f("%d di %d", got, items.size), null)
+        val cc = card(L.t("La tua collezione"), L.f("Titolo: %s", Keepsakes.title(this)) + "  ·  " + L.f("%d di %d", got, items.size), null, "medal")
         var row: LinearLayout? = null
         for (i in items.indices) {
             if (i % 4 == 0) {
@@ -1567,7 +1586,11 @@ class PanelActivity : Activity() {
         }
         sch.addView(text(L.t("Accorciare, spegnere o togliere giorni richiede 5 minuti di attesa. Aggiungere protezione vale subito."), 12.5f, dim, false).also { it.setPadding(0, dp(6), 0, 0) })
 
-        val pau = card(L.t("Recupero"), if (Schedule.active(this)) L.t("Fascia protetta: attesa 5 min · 10 min · 1 ogni ora") else L.t("Attesa 1 min · 10 min · 1 ogni ora"), Gates.pause)
+        buildLevelCard()
+        val waitMin = Math.max(1L, (Gates.pause.waitMs(this) + 59_999L) / 60_000L)
+        val pau = card(L.t("Recupero"), (if (Schedule.active(this)) L.t("Fascia protetta") + " · " else "") + L.f("Attesa %d min · %d min · 1 ogni ora", waitMin, Level.pauseMin(this)), Gates.pause)
+        pau.addView(text(L.f("Oggi: %d di %d minuti di recupero usati", (Level.usedMs(this) / 60_000L).toInt(), Level.budgetMin(this)), 13f, dim, true).also { it.setPadding(0, dp(6), 0, 0) })
+        pau.addView(text(if (Level.budgetLeftMs(this) <= 0L) L.t("Hai finito i minuti di recupero di oggi: tornano domani.") else L.t("Più recuperi usi nella giornata, più l'attesa si allunga. Serve a non farne un'abitudine."), 12.5f, dim, false).also { it.setPadding(0, dp(4), 0, 0) })
         when (Gates.pause.state(this)) {
             GState.IDLE -> pau.addView(btn(L.t("Richiedi recupero")) {
                 Gates.pause.request(this)
@@ -1622,6 +1645,26 @@ class PanelActivity : Activity() {
     }
 
     // ---------- impostazioni ----------
+
+    private fun buildLevelCard() {
+        val cur = Level.get(this)
+        val c = card(L.t("Modalità"), L.t("Più è severa, più guadagni. Scegli quanto vuoi metterti alla prova."), null, "run")
+        val names = arrayOf(L.t("Strict"), L.t("Media"), L.t("Easy"))
+        val desc = arrayOf(
+            L.t("Recupero da 10 min, punti ×1,5 e uno scudo extra ogni settimana d'oro."),
+            L.t("Recupero da 20 min, punti normali."),
+            L.t("Recupero da 30 min, punti ×0,5.")
+        )
+        for (i in 0..2) {
+            c.addView(btn((if (cur == i) "✓ " else "") + names[i] + " · " + desc[i], primary = cur == i) {
+                if (Level.set(this, i)) toast(L.t("Modalità cambiata")) else toast(L.t("Passare a una modalità più facile vale da domani."))
+                lastSig = ""
+                refresh()
+            })
+        }
+        val nx = Store.i(this, "diff_next", -1)
+        if (nx >= 0) c.addView(text(L.t("Da domani: ") + names[nx], 12.5f, dim, true).also { it.setPadding(0, dp(6), 0, 0) })
+    }
 
     private fun buildSettings() {
         val c = card(L.t("Impostazioni"), "", null)
